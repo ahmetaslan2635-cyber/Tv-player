@@ -1,3 +1,17 @@
+# 404 düzeltmesi (30.12.2026, sürüm 0.3.1)
+
+**Neden:** depo özel olduğu için `raw.githubusercontent.com` kimliksiz isteğe 404 veriyordu. Dosya yolu ve dal doğruydu, dosya depoda vardı ve geçerliydi.
+
+| Değişiklik | Dosya |
+|---|---|
+| Liste adresi açık depoya alındı, tek yerden yönetiliyor | gradle.properties, app/build.gradle.kts |
+| 404, sunucu, internet ve biçim hataları ayrı mesaj | ChannelRepository.kt, ListNotice.kt |
+| İlk açılışta indirilemezse APK içindeki yedek liste | MainActivity.kt, app/build.gradle.kts |
+| Boş liste, kayıtlı listenin yerini alamaz | ChannelRepository.kt |
+| Adresin kimliksiz erişim denetimi | .github/workflows/liste.yml |
+
+Yedek liste, "liste APK'ya gömülmez" kuralına bilinçli bir istisnadır. Oynatıcı ve kumanda kodu değişmedi.
+
 # Aşama 3 – Değişiklik ve test raporu (30.12.2026)
 
 ## Değişen dosyalar

@@ -27,4 +27,14 @@ Depoda **Settings → Secrets and variables → Actions** altında `SIGNING_KEYS
 
 ## Kanal listesi
 
-Uygulama `channels/channels.json` dosyasını açılışta `main` dalından indirir; **depo herkese açık olmalıdır**. İndirilemezse son başarılı liste kullanılır. Ayrıntılar: `KANAL_LISTESI.md`, `DEGISIKLIK_RAPORU.md`.
+Bu depo özel kalır. Uygulama listeyi ayrı ve **herkese açık** `tv-player-kanallar` deposundaki `channels/channels.json` dosyasından okur.
+
+1. GitHub'da **New repository**: ad `tv-player-kanallar`, görünürlük **Public**, "Add a README" işaretli.
+2. **Add file → Create new file**: ad `channels/channels.json`, içine bu depodaki aynı dosyanın içeriği. **Commit** (`main` dalı).
+3. Adresi gizli pencerede açın; JSON görünmeli.
+
+Adres tek yerde tutulur: `gradle.properties` içindeki `channelListUrl`. Uygulamaya anahtar veya parola konmaz.
+
+Liste değiştirmek için **açık depodaki** dosyayı düzenleyin. Bu depodaki kopya yalnız APK'ya giren yedektir: hiç liste indirilememişse gösterilir.
+
+**Liste erişimi** adlı Actions işi adresi kimliksiz indirip doğrular; açık depo oluşturulana kadar başarısız görünür.

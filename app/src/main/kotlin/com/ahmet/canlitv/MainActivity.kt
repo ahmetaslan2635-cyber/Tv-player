@@ -10,21 +10,26 @@ import androidx.compose.runtime.setValue
 import com.ahmet.canlitv.data.CachedChannelRepository
 import com.ahmet.canlitv.data.ChannelRepository
 import com.ahmet.canlitv.data.HttpsDownloader
+import com.ahmet.canlitv.data.ListOrigin
 import com.ahmet.canlitv.data.RefreshResult
+import com.ahmet.canlitv.data.listNotice
 import com.ahmet.canlitv.model.Channel
 import com.ahmet.canlitv.ui.CanliTvApp
 import com.ahmet.canlitv.ui.theme.CanliTvTheme
 import java.io.File
 import kotlin.concurrent.thread
 
-/** Kanal listesi APK içinde değildir; depodaki dosya değişince uygulama kendiliğinden alır. */
-private const val LIST_URL =
-    "https://raw.githubusercontent.com/ahmetaslan2635-cyber/tv-player/main/channels/channels.json"
-
-/** Elle bağımlılık enjeksiyonu. */
+/**
+ * Kanal listesinin adresi tek yerde: gradle.properties içindeki `channelListUrl`.
+ * APK'daki `channels.json` yalnız hiç liste indirilememişse kullanılan yedektir.
+ */
 object AppContainer {
     fun channelRepository(context: Context): ChannelRepository =
-        CachedChannelRepository(File(context.filesDir, "channels.json"), HttpsDownloader(LIST_URL))
+        CachedChannelRepository(
+            cacheFile = File(context.filesDir, "channels.json"),
+            download = HttpsDownloader(BuildConfig.CHANNEL_LIST_URL),
+            bundled = { context.assets.open("channels.json").use { it.readBytes().decodeToString() } },
+        )
 }
 
 class MainActivity : ComponentActivity() {
@@ -32,11 +37,15 @@ class MainActivity : ComponentActivity() {
     private var channels by mutableStateOf<List<Channel>>(emptyList())
     private var notice by mutableStateOf<String?>(null)
     private var refreshing = false
+    private var origin = ListOrigin.NONE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repository = AppContainer.channelRepository(applicationContext)
-        channels = repository.cached()
+        repository.load().let {
+            channels = it.channels
+            origin = it.origin
+        }
         val version = appVersion()
         setContent {
             CanliTvTheme {
@@ -59,11 +68,9 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 refreshing = false
                 if (result is RefreshResult.Updated) channels = result.channels
-                notice = when {
-                    result !is RefreshResult.Failed -> null
-                    channels.isEmpty() -> "Kanal listesi alınamadı. İnternet bağlantınızı kontrol edin. (${result.reason})"
-                    else -> "Kanal listesi güncellenemedi; kayıtlı liste gösteriliyor."
-                }
+                // Başarılı sonuçtan sonra ekrandaki liste artık cihazdaki kayıttır.
+                if (result !is RefreshResult.Failed) origin = ListOrigin.CACHE
+                notice = (result as? RefreshResult.Failed)?.let { listNotice(it, origin) }
             }
         }
     }
