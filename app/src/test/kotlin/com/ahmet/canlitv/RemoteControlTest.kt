@@ -46,6 +46,12 @@ class RemoteControlTest {
         compose.waitForIdle()
     }
 
+    /** Geri tuşunu Android'de Activity işler; Compose'a tuş göndermek aynı yolu izlemez. */
+    private fun back() {
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
     private fun card(text: String) = compose.onNode(hasText(text) and hasClickAction())
 
     @Test
@@ -61,7 +67,7 @@ class RemoteControlTest {
         card("YouTube'da aç").assertIsFocused()
         compose.onNodeWithText("Resmî sayfayı tarayıcıda aç").assertExists()
 
-        press(Key.Back)
+        back()
         card("Örnek Kanal").assertIsFocused()
     }
 
@@ -71,7 +77,7 @@ class RemoteControlTest {
         compose.waitForIdle()
         press(Key.DirectionCenter)
         card("Örnek Kanal").assertIsFocused()
-        press(Key.Back)
+        back()
         card("Ulusal").assertIsFocused()
     }
 
