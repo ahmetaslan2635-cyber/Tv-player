@@ -25,19 +25,6 @@ Windows PowerShell'de: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("canli
 
 Depoda **Settings → Secrets and variables → Actions** altında `SIGNING_KEYSTORE_B64` ve `SIGNING_PASSWORD` sırlarını ekleyin. Anahtar dosyasını depoya koymayın.
 
-## Aşama 2: Axen TV test listesi
+## Kanal listesi
 
-Deneme kartları gerçek kanal değildir.
-
-- [ ] Ana ekranda büyük kartlar görünüyor; seçili kart koltuktan kolayca seçiliyor
-- [ ] HLS denemesi: yükleniyor göstergesi, ardından görüntü ve ses
-- [ ] DASH denemesi: görüntü ve ses
-- [ ] Kontroller 5 saniyede gizleniyor; OK veya yön tuşuyla geri geliyor
-- [ ] Duraklat / Oynat çalışıyor
-- [ ] Geri: önce kontroller gizleniyor, ikinci basışta ana ekran; odak aynı kartta
-- [ ] Oynarken interneti kesin: hata mesajı ve "Yeniden dene" çıkıyor; internet gelince çalışıyor
-- [ ] Hata denemesi: yaklaşık yarım dakika içinde hata mesajı (kilitlenme yok)
-- [ ] İzinsiz kaynak: oynatılmıyor, nedeni yazıyor
-- [ ] Uygulama içi sayfa: açılıyor (example.com), Geri ile dönülüyor
-- [ ] Tarayıcıda sayfa: tarayıcı açılıyor veya "tarayıcı bulunamadı" uyarısı çıkıyor
-- [ ] Oynarken Ana Ekran tuşuna basın: ses kesiliyor; uygulamaya dönünce yayın yeniden açılıyor
+Uygulama `channels/channels.json` dosyasını açılışta `main` dalından indirir; **depo herkese açık olmalıdır**. İndirilemezse son başarılı liste kullanılır. Ayrıntılar: `KANAL_LISTESI.md`, `DEGISIKLIK_RAPORU.md`.

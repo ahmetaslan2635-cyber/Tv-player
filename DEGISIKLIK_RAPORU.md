@@ -1,38 +1,43 @@
-# Aşama 2 – Değişiklik ve test raporu (29.12.2026)
-
-**Durum: Aşama 2 tamamlanmadı.** Kod yazıldı; Android derlemesi, lint, APK ve TV denemesi yapılmadı.
+# Aşama 3 – Değişiklik ve test raporu (30.12.2026)
 
 ## Değişen dosyalar
 | Dosya | Değişiklik |
 |---|---|
-| core-player/.../LivePlayer.kt (yeni) | Media3 1.11.2 HLS/DASH; 15 sn zaman aşımı, 2 yeniden deneme, yedek kaynak, serbest bırakma |
-| core-player/.../PlaybackEngine.kt | Denetim arayüzü ve oynatıcı durumları |
-| core-player/build.gradle.kts | Media3 bağımlılıkları |
-| core-model/.../PlaybackPolicy.kt | Kanıt adresi (HTTPS) ve tarih doğrulaması; oynatıcı/sayfa/tarayıcı kararı |
-| core-model/.../Channel.kt | livePageUrl |
-| core-model/.../PlaybackPolicyTest.kt | 7 yeni test |
-| app/.../ui/PlayerScreen.kt (yeni) | Tam ekran oynatıcı ve kumanda kontrolleri |
-| app/.../ui/PageScreens.kt (yeni) | Uygulama içi sayfa, tarayıcıya geçiş, hata ekranları |
-| app/.../ui/CanliTvApp.kt | Büyük kartlar, yer tutucular, boş liste açıklaması, odak dönüşü |
-| app/.../TestSamples.kt (yeni) | Açıkça etiketli deneme kaynakları |
-| app/.../MainActivity.kt, AndroidManifest.xml, build.gradle.kts | İnternet izni, sürüm 0.2.0 |
-| gradle/libs.versions.toml, README.md | Sürümler, TV test listesi |
+| channels/channels.json (yeni) | 55 kanal, 8 kategori |
+| KANAL_LISTESI.md (yeni) | Kanal, yayın türü, izin ve bağlantı durumu |
+| core-model/…/ChannelListParser.kt (yeni) | JSON okuma ve doğrulama |
+| core-model/…/Categories.kt (yeni) | Kategoriler ve süzme |
+| core-model/…/Channel.kt, PlaybackPolicy.kt | Yeni alanlar; resmî sayfa ve YouTube seçeneği |
+| core-data/…/ChannelRepository.kt, HttpsDownloader.kt | HTTPS indirme, son başarılı liste önbelleği |
+| app/…/MainActivity.kt, ui/CanliTvApp.kt | Açılışta güncelleme, kategori satırları ve ekranı, uyarılar |
+| app/…/ui/ChannelLogo.kt (yeni) | Logo veya baş harf |
+| app/…/ui/PageScreens.kt | "YouTube'da aç" ve "Resmî sayfayı tarayıcıda aç" |
+| testler, build.gradle.kts, libs.versions.toml, build.yml, tools/check_links.py | Testler, APK artifact, bağlantı denetimi, sürüm 0.3.0 |
 
-## Test sonuçları
-| Kontrol | Sonuç |
+Oynatıcı kodu (core-player, PlayerScreen.kt) değişmedi.
+
+## Testler
+GitHub Actions: core-model, core-data ve app birim testleri, lintDebug, assembleDebug başarılı.
+
+| İstenen | Nasıl denendi |
 |---|---|
-| core-model birim testleri (14) | Geçti (yerel Kotlin 2.0.21 derleyicisiyle) |
-| Kotlin sözdizimi taraması | Sözdizimi hatası görülmedi (tür denetimi değil) |
-| Android derlemesi, lint, APK | Çalıştırılmadı |
-| GitHub Actions | Çalıştırılmadı (depoya erişim yok) |
-| Deneme yayın adreslerinin açılması | Denenmedi |
-| TV denemesi | Yapılmadı |
+| JSON ayrıştırma, eksik/hatalı alan, yinelenen kimlik | ChannelListParserTest |
+| Geçersiz URL, HTTPS, izin süzgeci | ChannelListParserTest, PlaybackPolicyTest |
+| Cache, internetsiz açılış | CachedChannelRepositoryTest (ağ hatası taklit edilerek) |
+| Kategori süzme | ChannelListParserTest, PublishedChannelListTest |
+| Kumandayla seçim, Geri ile dönüş | RemoteControlTest (Robolectric; gerçek TV değil) |
+| HLS/DASH | Deneme kaynaklarının oynatıcıya yönlendirildiği denendi; oynatma TV'de yeniden denenmeli |
 
-## Bilinen sınırlar
-- Gerçek kanal yok. JSON listesi ve eşitleme sonraki aşamada.
-- Uzak logo yükleme yok; her kartta baş harfli yer tutucu var.
-- Boş Son izlenenler, Favoriler ve Popüler satırları gizlendi; özellikleri gelince dönecek.
-- Deneme kaynakları yayıncıların geliştirici testi için yayımladığı örnekler; Apple sayfasında açık bir lisans metni yok.
+**Denenmeyenler:** hiçbir kanalın yayını oynatılmadı; arayüz TV'de veya emülatörde gözle görülmedi.
 
-## İmza
-TV'deki APK yerel anahtarla imzalandı. Aynı anahtar GitHub sırlarına eklenmezse yeni APK'yı kurmadan önce eskisini kaldırın.
+## TV'de denenecekler
+- [ ] Liste ilk açılışta geliyor (depo herkese açık olmalı)
+- [ ] Kategori ve kanal kartları kumandayla geziliyor, logolar görünüyor
+- [ ] Bir kanalda "YouTube'da aç" YouTube uygulamasını açıyor
+- [ ] "Resmî sayfayı tarayıcıda aç" (TV'de tarayıcı varsa)
+- [ ] İnternet kapalıyken açılışta kayıtlı liste geliyor
+- [ ] HLS ve DASH denemeleri hâlâ oynuyor
+
+## Liste nasıl güncellenir
+`channels/channels.json` dosyasını `main` dalında düzenleyin; APK gerekmez. GitHub'ın önbelleği nedeniyle birkaç dakika gecikebilir.
+Bir kanala `hls`/`dash` kaynağı ancak yazılı izin varsa `allowed`, izin kanıtı adresi ve tarihle eklenir. `PublishedChannelListTest.nothingIsMarkedAllowed` testi o zaman bilerek güncellenmelidir.
