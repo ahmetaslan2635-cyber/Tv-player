@@ -111,4 +111,17 @@ class PlaybackPolicyTest {
     fun youtubeIsNotPlayedYet() {
         assertEquals(PlayTarget.Blocked, PlaybackPolicy.resolve(channel(source().copy(type = SourceType.YOUTUBE))))
     }
+
+    @Test
+    fun officialPageAndYoutubeAreOfferedOutsideTheApp() {
+        val both = channel().copy(livePageUrl = "https://example.org/canli", youtubeUrl = "https://www.youtube.com/@x")
+        assertEquals(
+            PlayTarget.ExternalPage("https://example.org/canli", "https://www.youtube.com/@x"),
+            PlaybackPolicy.resolve(both),
+        )
+        assertEquals(
+            PlayTarget.ExternalPage(null, "https://www.youtube.com/@x"),
+            PlaybackPolicy.resolve(both.copy(livePageUrl = null)),
+        )
+    }
 }

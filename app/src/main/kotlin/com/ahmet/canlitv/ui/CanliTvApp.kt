@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -49,6 +48,7 @@ import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.ahmet.canlitv.TestSamples
+import com.ahmet.canlitv.model.Categories
 import com.ahmet.canlitv.model.Channel
 import com.ahmet.canlitv.model.PlayTarget
 import com.ahmet.canlitv.model.PlaybackPolicy
@@ -60,25 +60,24 @@ private enum class Screen(val title: String) {
     CATEGORY("Kategori"),
 }
 
-private val categories = listOf(
-    "Ulusal" to Color(0xFF1F4E79),
-    "Haber" to Color(0xFF7A2E2E),
-    "Spor" to Color(0xFF1F6B45),
-    "Müzik" to Color(0xFF5B3A7E),
-    "Belgesel ve Kültür" to Color(0xFF6E5320),
-    "Çocuk" to Color(0xFF9A4F1C),
-    "Uluslararası" to Color(0xFF1C5D66),
-    "Yerel" to Color(0xFF3F4A5C),
+private val categoryColors = listOf(
+    Color(0xFF1F4E79), Color(0xFF7A2E2E), Color(0xFF1F6B45), Color(0xFF5B3A7E),
+    Color(0xFF6E5320), Color(0xFF9A4F1C), Color(0xFF1C5D66), Color(0xFF3F4A5C),
 )
 
-private val placeholderColors = categories.map { it.second }
+private fun categoryKey(id: String) = "category:$id"
 
 @Composable
-fun CanliTvApp(channels: List<Channel>, versionName: String) {
+fun CanliTvApp(
+    channels: List<Channel>,
+    versionName: String,
+    listNotice: String?,
+    onRetry: () -> Unit,
+) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var category by rememberSaveable { mutableStateOf("") }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastCard by rememberSaveable { mutableStateOf(TestSamples.player.first().id) }
+    var lastCard by rememberSaveable { mutableStateOf("") }
     var menuFocused by remember { mutableStateOf(false) }
     val menuRequester = remember { FocusRequester() }
     val scrolls = HomeScrolls(
@@ -88,7 +87,10 @@ fun CanliTvApp(channels: List<Channel>, versionName: String) {
         testPlayer = rememberScrollState(),
         testPages = rememberScrollState(),
         categories = rememberScrollState(),
+        byCategory = Categories.all.associate { it.id to rememberScrollState() },
     )
+    val categoryScroll = rememberSaveable(category, saver = ScrollState.Saver) { ScrollState(0) }
+    val inCategory = Categories.channelsIn(channels, category)
 
     val opened = openedId?.let { id ->
         (channels + TestSamples.player + TestSamples.pages).firstOrNull { it.id == id }
@@ -99,7 +101,10 @@ fun CanliTvApp(channels: List<Channel>, versionName: String) {
     }
 
     // Geri: alt ekrandan ana sayfaya, içerikten menüye, menüden çıkış.
-    BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
+    BackHandler(enabled = screen != Screen.HOME) {
+        if (screen == Screen.CATEGORY) lastCard = categoryKey(category)
+        screen = Screen.HOME
+    }
     BackHandler(enabled = screen == Screen.HOME && !menuFocused) {
         menuRequester.requestFocus()
     }
@@ -107,7 +112,9 @@ fun CanliTvApp(channels: List<Channel>, versionName: String) {
     // Alt ekrana geçince odaklı kart kaybolur; odağı menüye al.
     LaunchedEffect(screen) {
         withFrameNanos { }
-        if (screen != Screen.HOME && !menuFocused) menuRequester.requestFocus()
+        // Dolu kategori ekranı odağı kendi kartlarına verir.
+        val ownFocus = screen == Screen.HOME || (screen == Screen.CATEGORY && inCategory.isNotEmpty())
+        if (!ownFocus && !menuFocused) menuRequester.requestFocus()
     }
 
     Row(
@@ -151,6 +158,8 @@ fun CanliTvApp(channels: List<Channel>, versionName: String) {
                     channels = channels,
                     lastCard = lastCard,
                     scrolls = scrolls,
+                    listNotice = listNotice,
+                    onRetry = onRetry,
                     onCardFocused = { lastCard = it },
                     onChannel = { openedId = it.id },
                     onCategory = {
@@ -158,7 +167,14 @@ fun CanliTvApp(channels: List<Channel>, versionName: String) {
                         screen = Screen.CATEGORY
                     },
                 )
-                Screen.CATEGORY -> Message(category, "Bu kategoride henüz kanal yok. Geri tuşuyla dönün.")
+                Screen.CATEGORY -> CategoryScreen(
+                    title = Categories.all.firstOrNull { it.id == category }?.title.orEmpty(),
+                    channels = inCategory,
+                    lastCard = lastCard,
+                    scroll = categoryScroll,
+                    onCardFocused = { lastCard = it },
+                    onChannel = { openedId = it.id },
+                )
                 Screen.SEARCH -> Message(screen.title, "Kanal arama sonraki aşamada eklenecek.")
                 Screen.SETTINGS -> Message(screen.title, "Sürüm $versionName")
             }
@@ -173,9 +189,11 @@ private fun OpenedChannel(channel: Channel, onExit: () -> Unit) {
         is PlayTarget.InAppPage -> WebPageScreen(channel.name, target.url, onExit)
         is PlayTarget.ExternalPage -> NoticeScreen(
             channel.name,
-            "Bu yayın uygulama içinde oynatılamıyor. Resmî sayfasını televizyonun tarayıcısında açabilirsiniz.",
-            target.url,
-            onExit,
+            "Bu yayın için uygulama içinde oynatma izni yok. Yayıncının resmî YouTube kanalını veya " +
+                "canlı yayın sayfasını açabilirsiniz.",
+            url = target.url,
+            youtubeUrl = target.youtubeUrl,
+            onExit = onExit,
         )
         PlayTarget.Blocked -> NoticeScreen(
             channel.name,
@@ -192,74 +210,110 @@ private class HomeScrolls(
     val testPlayer: ScrollState,
     val testPages: ScrollState,
     val categories: ScrollState,
+    val byCategory: Map<String, ScrollState>,
 )
+
+/** Kartlardan biri odaklanınca hatırlanır; ekrana dönünce aynı kart seçilir. */
+@Composable
+private fun rememberCardModifier(
+    keys: List<String>,
+    lastCard: String,
+    onCardFocused: (String) -> Unit,
+): (String) -> Modifier {
+    val restore = remember { FocusRequester() }
+    val target = lastCard.takeIf { it in keys } ?: keys.firstOrNull()
+
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { restore.requestFocus() }
+    }
+
+    return { key ->
+        (if (key == target) Modifier.focusRequester(restore) else Modifier)
+            .onFocusChanged { if (it.isFocused) onCardFocused(key) }
+    }
+}
 
 @Composable
 private fun Home(
     channels: List<Channel>,
     lastCard: String,
     scrolls: HomeScrolls,
+    listNotice: String?,
+    onRetry: () -> Unit,
     onCardFocused: (String) -> Unit,
     onChannel: (Channel) -> Unit,
     onCategory: (String) -> Unit,
 ) {
-    val restore = remember { FocusRequester() }
-
-    // Ana sayfa açılınca (oynatıcıdan dönüşte de) odak son karta gelir.
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { restore.requestFocus() }
-    }
-
-    fun cardModifier(key: String): Modifier =
-        (if (key == lastCard) Modifier.focusRequester(restore) else Modifier)
-            .onFocusChanged { if (it.isFocused) onCardFocused(key) }
-
-    val (streams, officialPages) = channels.partition {
-        val target = PlaybackPolicy.resolve(it)
-        target is PlayTarget.Stream || target is PlayTarget.InAppPage
-    }
+    val rows = Categories.all.map { it to Categories.channelsIn(channels, it.id) }
+    val keys = Categories.all.map { categoryKey(it.id) } +
+        rows.flatMap { row -> row.second.map { it.id } } +
+        (TestSamples.player + TestSamples.pages).map { it.id }
+    val cardModifier = rememberCardModifier(keys, lastCard, onCardFocused)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(scrolls.page),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (channels.isEmpty()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
-                    .padding(20.dp),
+        if (listNotice != null) {
+            Row(
+                Modifier.padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Henüz kanal eklenmedi", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Kanallar, yayın izinleri doğrulandıkça sonraki aşamalarda eklenecek. " +
-                        "Şimdilik aşağıdaki deneme kartlarıyla oynatıcıyı test edebilirsiniz.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(listNotice, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Button(onClick = onRetry) { Text("Yeniden dene") }
             }
         }
 
-        @Composable
-        fun channelRow(title: String, list: List<Channel>, scroll: ScrollState) {
-            if (list.isEmpty()) return
-            Section(title, scroll) {
-                list.forEach { channel ->
-                    ChannelCard(channel, cardModifier(channel.id)) { onChannel(channel) }
+        Section("Kategoriler", scrolls.categories) {
+            Categories.all.forEachIndexed { index, item ->
+                val color = categoryColors[index % categoryColors.size]
+                TvCard(cardModifier(categoryKey(item.id)), color, { onCategory(item.id) }) {
+                    Text(item.title, style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
                 }
             }
         }
 
-        channelRow("Kanallar", streams, scrolls.channels)
-        channelRow("Resmî canlı yayın sayfaları", officialPages, scrolls.officialPages)
-        channelRow("Deneme: oynatıcı (gerçek kanal değil)", TestSamples.player, scrolls.testPlayer)
-        channelRow("Deneme: resmî sayfa (gerçek kanal değil)", TestSamples.pages, scrolls.testPages)
+        rows.forEach { (item, list) ->
+            if (list.isNotEmpty()) {
+                Section(item.title, scrolls.byCategory.getValue(item.id)) {
+                    list.forEach { channel ->
+                        ChannelCard(channel, cardModifier(channel.id)) { onChannel(channel) }
+                    }
+                }
+            }
+        }
 
-        Section("Kategoriler", scrolls.categories) {
-            categories.forEach { (name, color) ->
-                TvCard(cardModifier("category:$name"), color, { onCategory(name) }) {
-                    Text(name, style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
+        Section("Deneme: oynatıcı (gerçek kanal değil)", scrolls.testPlayer) {
+            TestSamples.player.forEach { ChannelCard(it, cardModifier(it.id)) { onChannel(it) } }
+        }
+        Section("Deneme: resmî sayfa (gerçek kanal değil)", scrolls.testPages) {
+            TestSamples.pages.forEach { ChannelCard(it, cardModifier(it.id)) { onChannel(it) } }
+        }
+    }
+}
+
+@Composable
+private fun CategoryScreen(
+    title: String,
+    channels: List<Channel>,
+    lastCard: String,
+    scroll: ScrollState,
+    onCardFocused: (String) -> Unit,
+    onChannel: (Channel) -> Unit,
+) {
+    if (channels.isEmpty()) {
+        Message(title, "Bu kategoride kanal bulunamadı. Geri tuşuyla dönün.")
+        return
+    }
+    val cardModifier = rememberCardModifier(channels.map { it.id }, lastCard, onCardFocused)
+    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp))
+        channels.chunked(3).forEach { row ->
+            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                row.forEach { channel ->
+                    ChannelCard(channel, cardModifier(channel.id)) { onChannel(channel) }
                 }
             }
         }
@@ -280,22 +334,30 @@ private fun Section(title: String, scroll: ScrollState, content: @Composable () 
     }
 }
 
-/** Logo yerine adın baş harfleri; aynı kanal hep aynı rengi alır. */
+/** Logo yüklenemezse adın baş harfleri gösterilir; aynı kanal hep aynı rengi alır. */
 @Composable
 private fun ChannelCard(channel: Channel, modifier: Modifier, onClick: () -> Unit) {
     val initials = channel.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }
-    val color = placeholderColors[channel.id.hashCode().mod(placeholderColors.size)]
+    val color = categoryColors[channel.id.hashCode().mod(categoryColors.size)]
+    val target = PlaybackPolicy.resolve(channel)
     TvCard(modifier, MaterialTheme.colorScheme.surfaceVariant, onClick) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(56.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
-                Text(initials, style = MaterialTheme.typography.titleLarge, color = Color.White)
-            }
+            ChannelLogo(channel.logoUrl, initials, color)
             Text(
                 channel.name,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Text(
+                when (target) {
+                    is PlayTarget.Stream, is PlayTarget.InAppPage -> "Uygulamada açılır"
+                    is PlayTarget.ExternalPage -> "Resmî kaynakta açılır"
+                    PlayTarget.Blocked -> "Açılamaz"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

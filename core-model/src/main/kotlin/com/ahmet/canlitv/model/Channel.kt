@@ -26,4 +26,13 @@ data class Channel(
     val sources: List<Source> = emptyList(),
     /** Herkese açık resmî canlı yayın sayfası; yalnız TV tarayıcısında açılır. */
     val livePageUrl: String? = null,
+    val logoUrl: String? = null,
+    /** Yayıncının resmî adresi. */
+    val officialUrl: String? = null,
+    /** Yayıncının resmî YouTube kanalı; uygulama dışında açılır. */
+    val youtubeUrl: String? = null,
+    val country: String? = null,
+    val language: String? = null,
+    /** Küçük olan önce gösterilir. */
+    val order: Int = Int.MAX_VALUE,
 )

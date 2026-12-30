@@ -36,9 +36,10 @@ object PlaybackPolicy {
         if (streams.isNotEmpty()) return PlayTarget.Stream(streams)
         val page = playable.firstOrNull { it.type == SourceType.WEB_PAGE }
         if (page != null) return PlayTarget.InAppPage(page.url)
-        val external = channel.livePageUrl
-        return if (external != null && isHttpsUrl(external)) {
-            PlayTarget.ExternalPage(external)
+        val official = channel.livePageUrl?.takeIf(::isHttpsUrl)
+        val youtube = channel.youtubeUrl?.takeIf(::isHttpsUrl)
+        return if (official != null || youtube != null) {
+            PlayTarget.ExternalPage(official, youtube)
         } else {
             PlayTarget.Blocked
         }
@@ -56,6 +57,6 @@ object PlaybackPolicy {
 sealed class PlayTarget {
     data class Stream(val sources: List<Source>) : PlayTarget()
     data class InAppPage(val url: String) : PlayTarget()
-    data class ExternalPage(val url: String) : PlayTarget()
+    data class ExternalPage(val url: String?, val youtubeUrl: String? = null) : PlayTarget()
     object Blocked : PlayTarget()
 }

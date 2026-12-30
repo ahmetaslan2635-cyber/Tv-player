@@ -48,7 +48,13 @@ private fun openInBrowser(context: Context, url: String): Boolean = try {
 
 /** Açıklama, isteğe bağlı tarayıcı düğmesi ve geri dönüş. */
 @Composable
-fun NoticeScreen(title: String, body: String, url: String? = null, onExit: () -> Unit) {
+fun NoticeScreen(
+    title: String,
+    body: String,
+    url: String? = null,
+    youtubeUrl: String? = null,
+    onExit: () -> Unit,
+) {
     val context = LocalContext.current
     var browserMissing by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
@@ -66,18 +72,25 @@ fun NoticeScreen(title: String, body: String, url: String? = null, onExit: () ->
         if (url != null) Text(url, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (browserMissing) {
             Text(
-                "Bu televizyonda web adresi açabilecek bir tarayıcı bulunamadı. Adresi telefonunuzdan açabilirsiniz.",
+                "Bu televizyonda adresi açabilecek bir uygulama bulunamadı. Adresi telefonunuzdan açabilirsiniz.",
                 color = MaterialTheme.colorScheme.primary,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Odak ilk düğmededir.
+            val first = Modifier.focusRequester(focus)
+            if (youtubeUrl != null) {
+                Button(onClick = { browserMissing = !openInBrowser(context, youtubeUrl) }, modifier = first) {
+                    Text("YouTube'da aç")
+                }
+            }
             if (url != null) {
                 Button(
                     onClick = { browserMissing = !openInBrowser(context, url) },
-                    modifier = Modifier.focusRequester(focus),
-                ) { Text("Tarayıcıda aç") }
+                    modifier = if (youtubeUrl == null) first else Modifier,
+                ) { Text("Resmî sayfayı tarayıcıda aç") }
             }
-            Button(onClick = onExit, modifier = if (url == null) Modifier.focusRequester(focus) else Modifier) {
+            Button(onClick = onExit, modifier = if (url == null && youtubeUrl == null) first else Modifier) {
                 Text("Geri")
             }
         }
@@ -141,7 +154,7 @@ fun WebPageScreen(name: String, url: String, onExit: () -> Unit) {
 
     val message = if (webView == null) "Bu televizyonda sayfa görüntüleyici (WebView) çalışmıyor." else error
     if (webView == null || message != null) {
-        NoticeScreen("$name açılamadı", message.orEmpty(), url, onExit)
+        NoticeScreen("$name açılamadı", message.orEmpty(), url, onExit = onExit)
         return
     }
 
