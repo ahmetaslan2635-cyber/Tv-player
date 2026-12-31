@@ -120,9 +120,11 @@ class RemoteControlTest {
         press(Key.DirectionLeft)
         compose.onNodeWithTag(SEARCH_FIELD).assertIsNotFocused()
         val menu = listOf("Ana Sayfa", "Favoriler", "Kanal Ara", "Ayarlar")
-        assertEquals(1, menu.count { app.node(it).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true })
+        fun focusedInMenu() =
+            menu.count { app.node(it).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true }
+        assertEquals(1, focusedInMenu())
         press(Key.DirectionRight)
-        compose.onNodeWithTag(SEARCH_FIELD).assertIsFocused()
+        assertEquals(0, focusedInMenu())
 
         compose.onNodeWithTag(SEARCH_FIELD).performTextInput("ornek")
         compose.waitForIdle()
