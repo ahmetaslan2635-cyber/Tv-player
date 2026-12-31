@@ -10,9 +10,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
 import com.ahmet.canlitv.ui.SEARCH_FIELD
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,5 +109,15 @@ class TouchTest {
         app.channels = listOf(testChannel("ornek", "Yeni Adlı Kanal"))
         compose.waitForIdle()
         app.node("Yeni Adlı Kanal").assertIsDisplayed()
+    }
+
+    @Test
+    fun swipingScrollsTheHomeScreen() {
+        val app = AppHarness(compose).apply { start() }
+        fun top() = app.node("Ulusal").fetchSemanticsNode().positionInRoot.y
+        val before = top()
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.5f) }
+        compose.waitForIdle()
+        assertTrue(top() < before)
     }
 }

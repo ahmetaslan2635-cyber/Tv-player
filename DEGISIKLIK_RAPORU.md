@@ -1,3 +1,49 @@
+# Aşama 4 – Değişiklik ve test raporu (31.12.2026, sürüm 0.4.0)
+
+## Yenilikler
+- **Favoriler:** kumandada OK'u basılı tutun; dokunmatikte yıldıza dokunun veya karta basılı tutun. Kanal kimliğiyle saklanır.
+- **Kanal arama:** ada göre, Türkçe harf ve büyük/küçük harf duyarsız, kategori filtreli.
+- **Son izlenenler:** en fazla 20; yalnız yayın oynamaya başladığında, sayfa yüklendiğinde veya YouTube/tarayıcı gerçekten açıldığında yazılır. Ana sayfadan veya Ayarlar'dan silinir.
+- **Dokunmatik:** TV kütüphanesinin Card ve Button bileşenleri dokunmayı işlemiyordu; kendi bileşenlerimizle değiştirildi.
+- **Telefon düzeni:** dar ekranda menü üstte, ızgara sütun sayısı genişliğe göre.
+- **Liste adresi:** çalışan `tv-player/main/channels/channels.json` (gradle.properties).
+
+## Dosyalar
+| Dosya | Değişiklik |
+|---|---|
+| app/…/ui/Controls.kt, Screens.kt, SearchScreen.kt (yeni) | Dokunma+kumanda bileşenleri, ekranlar, arama |
+| app/…/ui/CanliTvApp.kt, PageScreens.kt, PlayerScreen.kt, MainActivity.kt | Gezinme, telefon düzeni, geçmiş kaydı |
+| core-model/…/Library.kt, Channels.kt (yeni) | Favori/geçmiş kuralları, Türkçe arama |
+| core-data/…/LibraryStore.kt (yeni) | Kalıcı kayıt |
+| .github/workflows/build.yml | Test dosyası indirmesi yeniden denemeli |
+
+`core-player` (Media3 oynatıcı) değişmedi.
+
+## Test sonuçları (GitHub Actions)
+**Başarılı:** birim ve arayüz testleri, lintDebug, assembleDebug, liste adresinin kimliksiz indirilip doğrulanması.
+
+**Geliştirme sırasında başarısız olan çalışmalar:** dokunma testi eski kartlarla (beklenen; hatayı kanıtladı); bir derleme hatası; arama testinde iki yanlış varsayım ve bir gerçek odak kusuru (kutudan aşağı inince seçili filtreye gitmiyordu, düzeltildi); bir kez test dosyası indirilemedi.
+
+**Yapılmayan testler:** gerçek TV veya telefonda deneme, emülatörde gözle kontrol, video oynatma, ekran klavyesinin açılması, Android geri hareketi (yalnız geri olayı denendi).
+
+## Axen TV'de denenecekler
+- [ ] Kartlarda gezinme ve vurgu; OK ile açma, Geri ile aynı karta dönüş
+- [ ] OK basılı: favori eklenip çıkıyor, kanal açılmıyor
+- [ ] Favorileri ekleyip uygulamayı kapatıp açın
+- [ ] Kanal Ara: ekran klavyesi açılıyor, Türkçe harf yazılıyor, Geri ile klavye kapanıyor, odak takılmıyor
+- [ ] Kategori filtresi; sonuç yok mesajı
+- [ ] YouTube'da aç sonrası kanal Son izlenenlerde; Geçmişi temizle
+- [ ] HLS ve DASH denemeleri oynuyor; uygulama içi sayfa açılıyor
+
+## Telefonda denenecekler
+- [ ] Kategori, menü ve kanal kartlarına dokunma; kaydırma
+- [ ] Yıldız ve basılı tutma ile favori
+- [ ] Geri düğmesi ve geri hareketi; ana sayfada Geri uygulamadan çıkıyor
+- [ ] Dik ve yatay ekran; klavyeyle arama
+- [ ] Oynatıcıda görüntüye dokununca kontroller açılıp kapanıyor
+
+---
+
 # 404 düzeltmesi (30.12.2026, sürüm 0.3.1)
 
 **Neden:** depo özel olduğu için `raw.githubusercontent.com` kimliksiz isteğe 404 veriyordu. Dosya yolu ve dal doğruydu, dosya depoda vardı ve geçerliydi.
