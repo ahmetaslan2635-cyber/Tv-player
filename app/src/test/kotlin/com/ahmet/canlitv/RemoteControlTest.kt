@@ -2,8 +2,11 @@ package com.ahmet.canlitv
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -113,10 +116,13 @@ class RemoteControlTest {
         press(Key.DirectionCenter)
         compose.onNodeWithTag(SEARCH_FIELD).assertIsFocused()
 
-        // Kutudan sola: menüye çıkılabilir, odak takılmaz.
+        // Kutudan sola: menüye çıkılabilir, odak takılmaz. Sağa: içeriğe dönülür.
         press(Key.DirectionLeft)
-        app.node("Kanal Ara").assertIsFocused()
+        compose.onNodeWithTag(SEARCH_FIELD).assertIsNotFocused()
+        val menu = listOf("Ana Sayfa", "Favoriler", "Kanal Ara", "Ayarlar")
+        assertEquals(1, menu.count { app.node(it).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true })
         press(Key.DirectionRight)
+        compose.onNodeWithTag(SEARCH_FIELD).assertIsFocused()
 
         compose.onNodeWithTag(SEARCH_FIELD).performTextInput("ornek")
         compose.waitForIdle()
