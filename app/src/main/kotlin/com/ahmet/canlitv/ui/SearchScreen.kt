@@ -75,6 +75,9 @@ internal fun SearchScreen(channels: List<Channel>, state: SearchState, cards: Ca
     val returning = remember { cards.lastCard in keys }
     val focus = rememberCardFocus(keys, cards, restoreOnStart = returning)
     val field = remember { FocusRequester() }
+    // Kutudan aşağı inince seçili filtreye gidilir.
+    val selectedChip = remember { FocusRequester() }
+    fun chip(id: String?) = if (state.category == id) Modifier.focusRequester(selectedChip) else Modifier
     LaunchedEffect(Unit) {
         if (returning) return@LaunchedEffect
         withFrameNanos { }
@@ -88,7 +91,12 @@ internal fun SearchScreen(channels: List<Channel>, state: SearchState, cards: Ca
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SearchField(state, field, onFocused = { cards.onFocused("") })
+            SearchField(
+                state,
+                field,
+                onFocused = { cards.onFocused("") },
+                onDown = { runCatching { selectedChip.requestFocus() } },
+            )
             if (state.query.text.isNotEmpty()) {
                 AppButton("Temizle", {
                     state.query = TextFieldValue()
@@ -104,9 +112,9 @@ internal fun SearchScreen(channels: List<Channel>, state: SearchState, cards: Ca
                 .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AppButton("Tümü", { state.category = null }, selected = state.category == null)
+            AppButton("Tümü", { state.category = null }, chip(null), selected = state.category == null)
             Categories.all.forEach { item ->
-                AppButton(item.title, { state.category = item.id }, selected = state.category == item.id)
+                AppButton(item.title, { state.category = item.id }, chip(item.id), selected = state.category == item.id)
             }
         }
         if (results.isEmpty()) {
@@ -123,7 +131,12 @@ internal fun SearchScreen(channels: List<Channel>, state: SearchState, cards: Ca
 
 /** Kumanda odağı kutuda takılmaz: yön tuşları dışarı çıkar, OK ekran klavyesini açar. */
 @Composable
-private fun SearchField(state: SearchState, requester: FocusRequester, onFocused: () -> Unit) {
+private fun SearchField(
+    state: SearchState,
+    requester: FocusRequester,
+    onFocused: () -> Unit,
+    onDown: () -> Unit,
+) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
@@ -138,7 +151,7 @@ private fun SearchField(state: SearchState, requester: FocusRequester, onFocused
         keyboardActions = KeyboardActions(
             onSearch = {
                 keyboard?.hide()
-                focusManager.moveFocus(FocusDirection.Down)
+                onDown()
             },
         ),
         modifier = Modifier
@@ -153,7 +166,10 @@ private fun SearchField(state: SearchState, requester: FocusRequester, onFocused
                 val selection: TextRange = state.query.selection
                 val direction = when (event.key) {
                     Key.DirectionUp -> FocusDirection.Up
-                    Key.DirectionDown -> FocusDirection.Down
+                    Key.DirectionDown -> {
+                        if (event.type == KeyEventType.KeyDown) onDown()
+                        return@onPreviewKeyEvent true
+                    }
                     Key.DirectionLeft -> FocusDirection.Left.takeIf { selection.max == 0 }
                     Key.DirectionRight -> FocusDirection.Right.takeIf { selection.min == state.query.text.length }
                     Key.DirectionCenter -> {
