@@ -40,7 +40,7 @@ class PlayerAndWebViewTest {
         return app
     }
 
-    private fun loaded(view: WebView) = shadowOf(view).lastLoadedDataWithBaseURL
+    private fun loaded(view: WebView) = shadowOf(view).lastLoadDataWithBaseURL
 
     private fun script(view: WebView) = shadowOf(view).lastEvaluatedJavascript
 
