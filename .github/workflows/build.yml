@@ -24,6 +24,22 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
+      - name: Test için Android dosyasını önbellekten al
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-14-10818077-i7
+
+      # Robolectric bu dosyayı test sırasında tek denemede indirir; burada yeniden denemeli alınır.
+      - name: Test için Android dosyasını indir
+        run: |
+          for attempt in 1 2 3 4; do
+            mvn -B -q dependency:get -Dtransitive=false \
+              -Dartifact=org.robolectric:android-all-instrumented:14-robolectric-10818077-i7 && exit 0
+            sleep $((attempt * 20))
+          done
+          exit 1
+
       - name: İmza anahtarını hazırla (isteğe bağlı)
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
