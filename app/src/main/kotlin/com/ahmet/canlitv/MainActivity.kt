@@ -10,10 +10,12 @@ import androidx.compose.runtime.setValue
 import com.ahmet.canlitv.data.CachedChannelRepository
 import com.ahmet.canlitv.data.ChannelRepository
 import com.ahmet.canlitv.data.HttpsDownloader
+import com.ahmet.canlitv.data.LibraryStore
 import com.ahmet.canlitv.data.ListOrigin
 import com.ahmet.canlitv.data.RefreshResult
 import com.ahmet.canlitv.data.listNotice
 import com.ahmet.canlitv.model.Channel
+import com.ahmet.canlitv.model.Library
 import com.ahmet.canlitv.ui.CanliTvApp
 import com.ahmet.canlitv.ui.theme.CanliTvTheme
 import java.io.File
@@ -38,6 +40,8 @@ class MainActivity : ComponentActivity() {
     private var notice by mutableStateOf<String?>(null)
     private var refreshing = false
     private var origin = ListOrigin.NONE
+    private lateinit var libraryStore: LibraryStore
+    private var library by mutableStateOf(Library())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,10 +50,22 @@ class MainActivity : ComponentActivity() {
             channels = it.channels
             origin = it.origin
         }
+        libraryStore = LibraryStore(File(filesDir, "kitaplik.txt"))
+        library = libraryStore.load()
         val version = appVersion()
         setContent {
             CanliTvTheme {
-                CanliTvApp(channels = channels, versionName = version, listNotice = notice, onRetry = ::refresh)
+                CanliTvApp(
+                    channels = channels,
+                    versionName = version,
+                    listNotice = notice,
+                    onRetry = ::refresh,
+                    library = library,
+                    onLibrary = { change ->
+                        library = library.change()
+                        libraryStore.save(library)
+                    },
+                )
             }
         }
     }

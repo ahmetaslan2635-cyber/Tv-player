@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -38,13 +40,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.ahmet.canlitv.model.Source
@@ -55,7 +57,7 @@ import kotlinx.coroutines.delay
 private const val HIDE_AFTER_MS = 5_000L
 
 @Composable
-fun PlayerScreen(name: String, sources: List<Source>, onExit: () -> Unit) {
+fun PlayerScreen(name: String, sources: List<Source>, onWatched: () -> Unit, onExit: () -> Unit) {
     val context = LocalContext.current
     var state by remember { mutableStateOf<PlayerState>(PlayerState.Loading) }
     val player = remember(sources) { LivePlayer(context, sources) { state = it } }
@@ -76,6 +78,16 @@ fun PlayerScreen(name: String, sources: List<Source>, onExit: () -> Unit) {
         onDispose {
             lifecycle.removeObserver(observer)
             player.release()
+        }
+    }
+
+    // Görüntü gerçekten başlayınca bir kez geçmişe yazılır.
+    val watched by rememberUpdatedState(onWatched)
+    val started = remember(sources) { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        if (state == PlayerState.Playing && !started.value) {
+            started.value = true
+            watched()
         }
     }
 
@@ -132,6 +144,9 @@ fun PlayerScreen(name: String, sources: List<Source>, onExit: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
         )
 
+        // Dokunmatik ekranda görüntüye dokunmak kontrolleri açıp kapatır.
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { controls = !controls } })
+
         if (state == PlayerState.Loading) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spinner()
@@ -169,15 +184,18 @@ fun PlayerScreen(name: String, sources: List<Source>, onExit: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
             ) {
                 if (failed == null) {
-                    Button(onClick = { toggle() }, modifier = Modifier.focusRequester(mainButton)) {
-                        Text(if (state == PlayerState.Paused) "Oynat" else "Duraklat")
-                    }
+                    AppButton(
+                        if (state == PlayerState.Paused) "Oynat" else "Duraklat",
+                        { toggle() },
+                        Modifier.focusRequester(mainButton),
+                    )
                 }
-                Button(
-                    onClick = { player.retry() },
-                    modifier = if (failed != null) Modifier.focusRequester(mainButton) else Modifier,
-                ) { Text("Yeniden dene") }
-                Button(onClick = onExit) { Text("Geri") }
+                AppButton(
+                    "Yeniden dene",
+                    { player.retry() },
+                    if (failed != null) Modifier.focusRequester(mainButton) else Modifier,
+                )
+                AppButton("Geri", onExit)
             }
         }
     }

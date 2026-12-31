@@ -19,6 +19,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -27,15 +32,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
@@ -53,6 +59,7 @@ fun NoticeScreen(
     body: String,
     url: String? = null,
     youtubeUrl: String? = null,
+    onOpened: () -> Unit = {},
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -63,8 +70,18 @@ fun NoticeScreen(
         withFrameNanos { }
         runCatching { focus.requestFocus() }
     }
+    val narrow = LocalConfiguration.current.screenWidthDp < 600
+    fun open(address: String) {
+        browserMissing = !openInBrowser(context, address)
+        if (!browserMissing) onOpened()
+    }
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(96.dp),
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(rememberScrollState())
+            .padding(if (narrow) 24.dp else 96.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Text(title, style = MaterialTheme.typography.headlineMedium)
@@ -72,27 +89,23 @@ fun NoticeScreen(
         if (url != null) Text(url, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (browserMissing) {
             Text(
-                "Bu televizyonda adresi açabilecek bir uygulama bulunamadı. Adresi telefonunuzdan açabilirsiniz.",
+                "Bu cihazda adresi açabilecek bir uygulama bulunamadı. Adresi başka bir cihazdan açabilirsiniz.",
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Odak ilk düğmededir.
-            val first = Modifier.focusRequester(focus)
-            if (youtubeUrl != null) {
-                Button(onClick = { browserMissing = !openInBrowser(context, youtubeUrl) }, modifier = first) {
-                    Text("YouTube'da aç")
-                }
-            }
+        // Odak ilk düğmededir.
+        val first = Modifier.focusRequester(focus)
+        val buttons: @Composable () -> Unit = {
+            if (youtubeUrl != null) AppButton("YouTube'da aç", { open(youtubeUrl) }, first)
             if (url != null) {
-                Button(
-                    onClick = { browserMissing = !openInBrowser(context, url) },
-                    modifier = if (youtubeUrl == null) first else Modifier,
-                ) { Text("Resmî sayfayı tarayıcıda aç") }
+                AppButton("Resmî sayfayı tarayıcıda aç", { open(url) }, if (youtubeUrl == null) first else Modifier)
             }
-            Button(onClick = onExit, modifier = if (url == null && youtubeUrl == null) first else Modifier) {
-                Text("Geri")
-            }
+            AppButton("Geri", onExit, if (url == null && youtubeUrl == null) first else Modifier)
+        }
+        if (narrow) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { buttons() }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { buttons() }
         }
     }
 }
@@ -100,7 +113,8 @@ fun NoticeScreen(
 /** Uygulama içinde açılmasına izin verilen resmî sayfa. Sayfaya müdahale edilmez. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebPageScreen(name: String, url: String, onExit: () -> Unit) {
+fun WebPageScreen(name: String, url: String, onWatched: () -> Unit, onExit: () -> Unit) {
+    val watched by rememberUpdatedState(onWatched)
     val context = LocalContext.current
     var error by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
@@ -117,6 +131,11 @@ fun WebPageScreen(name: String, url: String, onExit: () -> Unit) {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                         request.isForMainFrame &&
                             (request.url.scheme != "https" || request.url.host != Uri.parse(url).host)
+
+                    override fun onPageFinished(view: WebView, finished: String) {
+                        // Yalnız gerçekten açılan sayfa geçmişe yazılır.
+                        if (error == null) watched()
+                    }
 
                     override fun onReceivedError(view: WebView, request: WebResourceRequest, e: WebResourceError) {
                         if (request.isForMainFrame) error = "Sayfa yüklenemedi: ${e.description}"
@@ -163,9 +182,14 @@ fun WebPageScreen(name: String, url: String, onExit: () -> Unit) {
         withFrameNanos { }
         webView.requestFocus()
     }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
         Row(Modifier.padding(horizontal = 48.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Button(onClick = onExit, modifier = Modifier.focusRequester(focus)) { Text("Geri") }
+            AppButton("Geri", onExit, Modifier.focusRequester(focus))
             Text(name, style = MaterialTheme.typography.titleLarge)
         }
         AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
