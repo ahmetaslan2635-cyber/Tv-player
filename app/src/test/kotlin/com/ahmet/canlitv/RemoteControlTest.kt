@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -58,7 +60,7 @@ class RemoteControlTest {
         press(Key.DirectionDown)
         app.node("Örnek Kanal").assertIsFocused()
         press(Key.DirectionCenter)
-        app.node("YouTube'da aç").assertIsFocused()
+        app.node("Duraklat").assertIsFocused()
         app.back()
         app.node("Örnek Kanal").assertIsFocused()
     }
@@ -79,7 +81,7 @@ class RemoteControlTest {
         holdOk()
         assertEquals(listOf("ornek"), app.library.favorites)
         app.node("Örnek Kanal", 1).assertIsFocused()
-        compose.onNodeWithText("YouTube'da aç").assertDoesNotExist()
+        compose.onNodeWithText("Çıkış").assertDoesNotExist()
         holdOk()
         assertEquals(emptyList<String>(), app.library.favorites)
         app.node("Örnek Kanal").assertIsFocused()
@@ -139,6 +141,49 @@ class RemoteControlTest {
         app.node("Örnek Kanal").assertIsFocused()
 
         press(Key.DirectionCenter)
+        app.back()
+        app.node("Örnek Kanal").assertIsFocused()
+    }
+
+    private fun focused(app: AppHarness, labels: List<String>): String? = labels.firstOrNull {
+        compose.onAllNodes(hasText(it) and hasClickAction()).fetchSemanticsNodes()
+            .any { node -> node.config.getOrNull(SemanticsProperties.Focused) == true }
+    }
+
+    @Test
+    fun everyPlayerButtonIsReachableWithTheRemote() {
+        val app = AppHarness(compose, listOf(ornek, ikinci)).apply { start() }
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        val labels = listOf(
+            "Duraklat", "Yeniden bağlan", "Önceki kanal", "Sonraki kanal", "Sesi kapat",
+            "Canlıya dön", "Tam ekran", "Çıkış",
+        )
+        val seen = mutableSetOf<String>()
+        fun sweep(key: Key) = repeat(labels.size) {
+            focused(app, labels)?.let(seen::add)
+            press(key)
+        }
+        sweep(Key.DirectionRight)
+        press(Key.DirectionDown)
+        sweep(Key.DirectionLeft)
+        sweep(Key.DirectionRight)
+        press(Key.DirectionUp)
+        sweep(Key.DirectionLeft)
+        sweep(Key.DirectionRight)
+        assertEquals(emptyList<String>(), labels - seen)
+    }
+
+    @Test
+    fun channelKeysZapAndBackReturnsToTheList() {
+        val app = AppHarness(compose, listOf(ornek, ikinci)).apply { start() }
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        press(Key.ChannelUp)
+        compose.onNodeWithText("İkinci Kanal").assertExists()
+        compose.onNodeWithText("Örnek Kanal").assertDoesNotExist()
+        press(Key.ChannelDown)
+        compose.onNodeWithText("Örnek Kanal").assertExists()
         app.back()
         app.node("Örnek Kanal").assertIsFocused()
     }

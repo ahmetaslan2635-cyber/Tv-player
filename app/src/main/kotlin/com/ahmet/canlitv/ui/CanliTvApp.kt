@@ -51,8 +51,6 @@ import com.ahmet.canlitv.model.Categories
 import com.ahmet.canlitv.model.Channel
 import com.ahmet.canlitv.model.Channels
 import com.ahmet.canlitv.model.Library
-import com.ahmet.canlitv.model.PlayTarget
-import com.ahmet.canlitv.model.PlaybackPolicy
 
 internal enum class Screen(val title: String) {
     HOME("Ana Sayfa"),
@@ -113,12 +111,26 @@ fun CanliTvApp(
         (channels + TestSamples.player + TestSamples.pages).firstOrNull { it.id == id }
     }
     if (opened != null) {
-        OpenedChannel(
-            opened,
-            // Deneme kartları geçmişe yazılmaz.
-            onWatched = { if (channels.any { it.id == opened.id }) onLibrary { watched(opened.id) } },
-            onExit = { openedId = null },
-        )
+        // Önceki/sonraki kanal, kanalın açıldığı listede gezer.
+        val samples = TestSamples.player + TestSamples.pages
+        val zapList = when {
+            samples.any { it.id == opened.id } -> samples
+            screen == Screen.FAVORITES && favorites.any { it.id == opened.id } -> favorites
+            else -> Categories.channelsIn(channels, opened.categoryId)
+        }
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            PlayerScreen(
+                opened,
+                // Deneme kartları geçmişe yazılmaz.
+                onWatched = { if (channels.any { it.id == opened.id }) onLibrary { watched(opened.id) } },
+                onExit = { openedId = null },
+                onZap = if (Channels.neighbor(zapList, opened.id, 1) == null) {
+                    null
+                } else {
+                    { step -> Channels.neighbor(zapList, opened.id, step)?.let { openedId = it.id } }
+                },
+            )
+        }
         return
     }
 
@@ -236,30 +248,6 @@ fun CanliTvApp(
                     content(Modifier.fillMaxSize().padding(start = 8.dp))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun OpenedChannel(channel: Channel, onWatched: () -> Unit, onExit: () -> Unit) {
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-        when (val target = PlaybackPolicy.resolve(channel)) {
-            is PlayTarget.Stream -> PlayerScreen(channel.name, target.sources, onWatched, onExit)
-            is PlayTarget.InAppPage -> WebPageScreen(channel.name, target.url, onWatched, onExit)
-            is PlayTarget.ExternalPage -> NoticeScreen(
-                channel.name,
-                "Bu yayın için uygulama içinde oynatma izni yok. Yayıncının resmî YouTube kanalını veya " +
-                    "canlı yayın sayfasını açabilirsiniz.",
-                url = target.url,
-                youtubeUrl = target.youtubeUrl,
-                onOpened = onWatched,
-                onExit = onExit,
-            )
-            PlayTarget.Blocked -> NoticeScreen(
-                channel.name,
-                "Bu kaynağın yayın izni doğrulanmadığı için oynatma başlatılmadı.",
-                onExit = onExit,
-            )
         }
     }
 }

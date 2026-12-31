@@ -178,7 +178,7 @@ internal fun Home(
 
         SectionTitle("Deneme: oynatıcı (gerçek kanal değil)")
         SampleRow(TestSamples.player, scrolls.testPlayer, cards, focus)
-        SectionTitle("Deneme: resmî sayfa (gerçek kanal değil)")
+        SectionTitle("Deneme: web sayfası (gerçek kanal değil)")
         SampleRow(TestSamples.pages, scrolls.testPages, cards, focus)
     }
 }

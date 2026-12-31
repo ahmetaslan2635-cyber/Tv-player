@@ -1,6 +1,10 @@
 package com.ahmet.canlitv.model
 
-enum class SourceType { HLS, DASH, YOUTUBE, WEB_PAGE }
+/**
+ * HLS, DASH, MP4: doğrudan yayın (izin gerekir). YOUTUBE: YouTube'un resmî gömülü oynatıcısı.
+ * WEB: yayıncının resmî sayfası. UNAVAILABLE: kanal açılamaz.
+ */
+enum class SourceType { HLS, DASH, MP4, YOUTUBE, WEB, UNAVAILABLE }
 
 enum class PermissionStatus { ALLOWED, DENIED, UNVERIFIED }
 
@@ -24,12 +28,12 @@ data class Channel(
     val categoryId: String,
     val isActive: Boolean = true,
     val sources: List<Source> = emptyList(),
-    /** Herkese açık resmî canlı yayın sayfası; yalnız TV tarayıcısında açılır. */
+    /** Herkese açık resmî canlı yayın sayfası; uygulama içinde, değiştirilmeden açılır. */
     val livePageUrl: String? = null,
     val logoUrl: String? = null,
     /** Yayıncının resmî adresi. */
     val officialUrl: String? = null,
-    /** Yayıncının resmî YouTube kanalı; uygulama dışında açılır. */
+    /** Yayıncının resmî YouTube kanalı. Kanal kimliği içeriyorsa gömülü oynatılabilir. */
     val youtubeUrl: String? = null,
     val country: String? = null,
     val language: String? = null,

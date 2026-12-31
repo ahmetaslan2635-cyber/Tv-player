@@ -65,13 +65,20 @@ object ChannelListParser {
         val type = when (json.string("type")) {
             "hls" -> SourceType.HLS
             "dash" -> SourceType.DASH
-            "web_page" -> SourceType.WEB_PAGE
+            "mp4" -> SourceType.MP4
+            "youtube" -> SourceType.YOUTUBE
+            "web", "web_page" -> SourceType.WEB
+            "unavailable" -> SourceType.UNAVAILABLE
             else -> return null
         }
-        val url = json.url("url") ?: return null
+        val url = when (type) {
+            SourceType.UNAVAILABLE -> ""
+            SourceType.YOUTUBE -> json.url("url")?.takeIf { YouTubeRef.parse(it) != null } ?: return null
+            else -> json.url("url") ?: return null
+        }
         val permission = json["permission"] as? JsonObject
         return Source(
-            id = json.string("id") ?: url,
+            id = json.string("id") ?: url.ifEmpty { "unavailable" },
             type = type,
             url = url,
             priority = json.int("priority") ?: 1,

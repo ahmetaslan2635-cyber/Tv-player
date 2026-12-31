@@ -1,5 +1,9 @@
 package com.ahmet.canlitv
 
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,12 +16,16 @@ import com.ahmet.canlitv.model.Channel
 import com.ahmet.canlitv.model.Library
 import com.ahmet.canlitv.ui.CanliTvApp
 import com.ahmet.canlitv.ui.theme.CanliTvTheme
+import org.robolectric.Shadows.shadowOf
 
 typealias AppRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
 
+/** Yalnız YouTube canlı yayını olan kanal; kimlik her kanal için farklıdır. */
 fun testChannel(id: String, name: String, category: String = "ulusal") = Channel(
-    id = id, name = name, categoryId = category, youtubeUrl = "https://www.youtube.com/@$id",
+    id = id, name = name, categoryId = category, youtubeUrl = "https://www.youtube.com/channel/${youtubeId(id)}",
 )
+
+fun youtubeId(id: String) = "UC" + id.padEnd(22, 'x').take(22)
 
 val ornek = testChannel("ornek", "Örnek Kanal")
 val ikinci = testChannel("ikinci", "İkinci Kanal")
@@ -50,4 +58,24 @@ class AppHarness(
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
     }
+}
+
+fun findWebViews(view: View): List<WebView> = when (view) {
+    is WebView -> listOf(view)
+    is ViewGroup -> (0 until view.childCount).flatMap { findWebViews(view.getChildAt(it)) }
+    else -> emptyList()
+}
+
+fun AppRule.webViews(): List<WebView> = findWebViews(activity.window.decorView)
+
+/** YouTube oynatıcısının sayfadan uygulamaya gönderdiği olayı taklit eder. */
+fun AppRule.youtubeEvent(name: String, code: Int? = null) {
+    val view = webViews().single()
+    runOnUiThread {
+        val bridge = shadowOf(view).getJavascriptInterface("CanliTv")
+        val method = bridge.javaClass.methods.single { it.name == name }.apply { isAccessible = true }
+        if (code == null) method.invoke(bridge) else method.invoke(bridge, code)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+    waitForIdle()
 }

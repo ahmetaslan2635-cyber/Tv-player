@@ -4,45 +4,50 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.ahmet.canlitv.model.PlayError
 import com.ahmet.canlitv.model.PlaybackPolicy
 import com.ahmet.canlitv.model.Source
 import com.ahmet.canlitv.model.SourceType
 
 private const val TIMEOUT_MS = 15_000L
-private const val RETRY_DELAY_MS = 2_000L
-private const val MAX_RETRIES = 2
+internal const val RETRY_DELAY_MS = 2_000L
+internal const val MAX_RETRIES = 2
 
-/**
- * HLS/DASH oynatıcısı. İzni doğrulanmamış kaynağı burada da eler.
- * [release] oynatıcıyı ve ağ bağlantılarını kapatır; [start] yeniden kurar.
- */
+/** Doğrudan yayın (HLS, DASH, MP4) oynatıcısı. İzni doğrulanmamış kaynağı burada da eler. */
 class LivePlayer(
     context: Context,
     sources: List<Source>,
     private val onState: (PlayerState) -> Unit,
+    private val onInfo: (StreamInfo) -> Unit = {},
 ) : PlaybackEngine {
 
     private val appContext = context.applicationContext
     private val usable = sources.filter {
-        PlaybackPolicy.isPlayable(it) && (it.type == SourceType.HLS || it.type == SourceType.DASH)
+        PlaybackPolicy.isPlayable(it) && it.type in setOf(SourceType.HLS, SourceType.DASH, SourceType.MP4)
     }
     private val handler = Handler(Looper.getMainLooper())
     private var player: ExoPlayer? = null
     private var view: PlayerView? = null
     private var sourceIndex = 0
     private var retries = 0
+    private var muted = false
+    private var quality: Int? = null
     private var timeoutArmed = false
 
     private val timeout = Runnable {
         timeoutArmed = false
-        failed("Yayın zamanında yanıt vermedi. İnternet bağlantınızı kontrol edin.")
+        failed(PlayError(if (isOnline(appContext)) PlayError.Kind.TIMEOUT else PlayError.Kind.NO_INTERNET))
     }
 
     private val listener = object : Player.Listener {
@@ -55,9 +60,10 @@ class LivePlayer(
                 Player.STATE_READY -> {
                     cancelTimeout()
                     retries = 0
+                    publishInfo()
                     emitReady()
                 }
-                Player.STATE_ENDED -> failed("Yayın sona erdi veya kesildi.")
+                Player.STATE_ENDED -> failed(PlayError(PlayError.Kind.OFFLINE))
                 else -> Unit
             }
         }
@@ -66,20 +72,22 @@ class LivePlayer(
             if (player?.playbackState == Player.STATE_READY) emitReady()
         }
 
+        override fun onTracksChanged(tracks: Tracks) = publishInfo()
+
         override fun onPlayerError(error: PlaybackException) {
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                 player?.seekToDefaultPosition()
                 player?.prepare()
             } else {
-                failed(describe(error))
+                failed(classifyPlaybackError(error, isOnline(appContext)))
             }
         }
     }
 
-    fun createView(context: Context): View = PlayerView(context).also {
+    override fun createView(context: Context): View = PlayerView(context).also {
         it.useController = false
         it.isFocusable = false
-        it.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        it.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         it.player = player
         view = it
     }
@@ -87,11 +95,12 @@ class LivePlayer(
     override fun start() {
         if (player != null) return
         if (usable.isEmpty()) {
-            onState(PlayerState.Failed("Bu yayın için doğrulanmış izin yok; oynatılmadı."))
+            onState(PlayerState.Failed(PlayError(PlayError.Kind.INVALID_URL)))
             return
         }
         val created = ExoPlayer.Builder(appContext).build()
         created.setAudioAttributes(AudioAttributes.DEFAULT, true)
+        created.volume = if (muted) 0f else 1f
         created.addListener(listener)
         player = created
         view?.player = created
@@ -102,13 +111,38 @@ class LivePlayer(
 
     override fun play() {
         val current = player ?: return
-        // Canlı yayında duraklatma sonrası güncel ana dönülür.
-        current.seekToDefaultPosition()
+        // Canlı yayında duraklatma sonrası güncel ana dönülür; kayıt (MP4) kaldığı yerden sürer.
+        if (current.isCurrentMediaItemLive) current.seekToDefaultPosition()
         current.play()
     }
 
     override fun pause() {
         player?.pause()
+    }
+
+    override fun goLive() {
+        val current = player ?: return
+        current.seekToDefaultPosition()
+        current.play()
+    }
+
+    override fun setMuted(muted: Boolean) {
+        this.muted = muted
+        player?.volume = if (muted) 0f else 1f
+    }
+
+    override fun selectQuality(height: Int?) {
+        val current = player ?: return
+        quality = height
+        val parameters = current.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+        if (height != null) {
+            current.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.firstNotNullOfOrNull { group ->
+                (0 until group.length)
+                    .firstOrNull { group.isTrackSupported(it) && group.getTrackFormat(it).height == height }
+                    ?.let { TrackSelectionOverride(group.mediaTrackGroup, it) }
+            }?.let(parameters::setOverrideForType)
+        }
+        current.trackSelectionParameters = parameters.build()
     }
 
     override fun retry() {
@@ -133,11 +167,16 @@ class LivePlayer(
         val source = usable[sourceIndex]
         onState(PlayerState.Loading)
         current.stop()
+        selectQuality(null)
         current.setMediaItem(
             MediaItem.Builder()
                 .setUri(source.url)
                 .setMimeType(
-                    if (source.type == SourceType.HLS) MimeTypes.APPLICATION_M3U8 else MimeTypes.APPLICATION_MPD,
+                    when (source.type) {
+                        SourceType.HLS -> MimeTypes.APPLICATION_M3U8
+                        SourceType.DASH -> MimeTypes.APPLICATION_MPD
+                        else -> MimeTypes.VIDEO_MP4
+                    },
                 )
                 .build(),
         )
@@ -146,13 +185,13 @@ class LivePlayer(
         armTimeout()
     }
 
-    private fun failed(message: String) {
+    private fun failed(error: PlayError) {
         cancelTimeout()
         handler.removeCallbacksAndMessages(null)
         // Bekleme sırasında eski bağlantının araya girmesini önler.
         player?.stop()
         when {
-            retries < MAX_RETRIES -> {
+            error.retryable && retries < MAX_RETRIES -> {
                 retries++
                 onState(PlayerState.Loading)
                 handler.postDelayed({ load() }, RETRY_DELAY_MS)
@@ -162,10 +201,16 @@ class LivePlayer(
                 retries = 0
                 handler.post { load() }
             }
-            else -> {
-                onState(PlayerState.Failed(message))
-            }
+            else -> onState(PlayerState.Failed(error))
         }
+    }
+
+    private fun publishInfo() {
+        val current = player ?: return
+        val heights = current.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { group ->
+            (0 until group.length).filter { group.isTrackSupported(it) }.map { group.getTrackFormat(it).height }
+        }.filter { it > 0 }.distinct()
+        onInfo(StreamInfo(heights, current.isCurrentMediaItemLive))
     }
 
     private fun emitReady() {
@@ -181,16 +226,5 @@ class LivePlayer(
     private fun cancelTimeout() {
         timeoutArmed = false
         handler.removeCallbacks(timeout)
-    }
-
-    private fun describe(error: PlaybackException): String = when (error.errorCode) {
-        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
-        -> "Bağlantı kurulamadı. İnternet bağlantınızı kontrol edin."
-        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
-        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
-        -> "Yayın sunucusu yayını vermedi (kaldırılmış veya erişime kapalı olabilir)."
-        in 3000..4999 -> "Bu yayın biçimi televizyonda oynatılamadı."
-        else -> "Yayın açılamadı (hata ${error.errorCode})."
     }
 }

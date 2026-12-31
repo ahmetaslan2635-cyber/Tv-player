@@ -10,6 +10,13 @@ object Channels {
         return ids.mapNotNull(active::get)
     }
 
+    /** Listede [step] kadar ilerideki kanal; sondan başa sarar. Gidecek yer yoksa null. */
+    fun neighbor(channels: List<Channel>, id: String, step: Int): Channel? {
+        val index = channels.indexOfFirst { it.id == id }
+        if (index < 0 || channels.size < 2) return null
+        return channels[(index + step).mod(channels.size)]
+    }
+
     /** Ada göre arama. [categoryId] null ise tüm kategoriler. */
     fun search(channels: List<Channel>, query: String, categoryId: String?): List<Channel> {
         val wanted = fold(query)

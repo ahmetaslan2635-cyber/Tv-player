@@ -50,6 +50,11 @@ object TestSamples {
             AXINOM,
         ),
         sample(
+            "test:mp4", "MP4 denemesi", SourceType.MP4,
+            "https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4",
+            "https://peach.blender.org/about/",
+        ),
+        sample(
             "test:broken", "Hata denemesi", SourceType.HLS,
             "https://yayin.invalid/yok.m3u8", APPLE,
         ),
@@ -60,12 +65,6 @@ object TestSamples {
     )
 
     val pages = listOf(
-        sample("test:webview", "Uygulama içi sayfa", SourceType.WEB_PAGE, "https://example.com/", "https://www.iana.org/help/example-domains"),
-        Channel(
-            id = "test:browser",
-            name = "Tarayıcıda sayfa",
-            categoryId = "test",
-            livePageUrl = "https://example.org/",
-        ),
+        sample("test:webview", "Uygulama içi sayfa", SourceType.WEB, "https://example.com/", null),
     )
 }

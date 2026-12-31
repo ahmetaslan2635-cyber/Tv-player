@@ -33,7 +33,7 @@ class PublishedChannelListTest {
     @Test
     fun everyCategoryHasChannelsAndEveryChannelCanBeOpened() {
         Categories.all.forEach { assertTrue(it.id, Categories.channelsIn(result.channels, it.id).isNotEmpty()) }
-        result.channels.forEach { assertTrue(it.id, PlaybackPolicy.resolve(it) != PlayTarget.Blocked) }
+        result.channels.forEach { assertTrue(it.id, PlaybackPolicy.options(it).isNotEmpty()) }
     }
 
     /** Yazılı izin bulunana kadar hiçbir gerçek kanal uygulama içinde oynatılmaz. */

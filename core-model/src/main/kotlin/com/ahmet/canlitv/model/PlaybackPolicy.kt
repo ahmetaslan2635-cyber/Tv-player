@@ -28,21 +28,37 @@ object PlaybackPolicy {
         return month.toInt() in 1..12 && day.toInt() in 1..31
     }
 
-    /** Kanal seçilince ne yapılacağı. */
-    fun resolve(channel: Channel): PlayTarget {
-        if (!channel.isActive) return PlayTarget.Blocked
-        val playable = playableSources(channel)
-        val streams = playable.filter { it.type == SourceType.HLS || it.type == SourceType.DASH }
-        if (streams.isNotEmpty()) return PlayTarget.Stream(streams)
-        val page = playable.firstOrNull { it.type == SourceType.WEB_PAGE }
-        if (page != null) return PlayTarget.InAppPage(page.url)
-        val official = channel.livePageUrl?.takeIf(::isHttpsUrl)
-        val youtube = channel.youtubeUrl?.takeIf(::isHttpsUrl)
-        return if (official != null || youtube != null) {
-            PlayTarget.ExternalPage(official, youtube)
-        } else {
-            PlayTarget.Blocked
+    private val directTypes = setOf(SourceType.HLS, SourceType.DASH, SourceType.MP4)
+
+    /**
+     * Kanalın uygulama içinde açılma yolları, denenecek sırayla. Boşsa kanal açılamaz.
+     * Önce izinli doğrudan yayınlar, sonra listedeki YouTube ve resmî sayfa kaynakları (priority sırasıyla),
+     * en sonda (listede yoksa) kanalın kendi YouTube ve canlı yayın adresleri.
+     */
+    fun options(channel: Channel): List<PlayOption> {
+        if (!channel.isActive || channel.sources.any { it.type == SourceType.UNAVAILABLE }) return emptyList()
+        val result = mutableListOf<PlayOption>()
+        val direct = playableSources(channel).filter { it.type in directTypes }
+        if (direct.isNotEmpty()) result += PlayOption.Direct(direct)
+        channel.sources.sortedBy { it.priority }.forEach { source ->
+            when (source.type) {
+                SourceType.YOUTUBE -> YouTubeRef.parse(source.url)?.let { result += PlayOption.YouTube(it) }
+                SourceType.WEB -> if (isHttpsUrl(source.url)) result += PlayOption.Web(source.url)
+                else -> Unit
+            }
         }
+        if (result.none { it is PlayOption.YouTube }) {
+            channel.youtubeUrl?.let(YouTubeRef::parse)?.let { result += PlayOption.YouTube(it) }
+        }
+        channel.livePageUrl?.takeIf(::isHttpsUrl)?.let { result += PlayOption.Web(it) }
+        return result.distinct()
+    }
+
+    /** [options] boşken kullanıcıya gösterilecek açıklama. */
+    fun unavailableReason(channel: Channel): String = when {
+        channel.sources.any { it.type in directTypes } ->
+            "Bu kaynağın yayın izni doğrulanmadığı için oynatma başlatılmadı."
+        else -> "Bu kanal için geçerli bir yayın adresi yok."
     }
 
     /** İzinli kaynaklar, denenecek sırayla (küçük priority önce). */
@@ -54,9 +70,8 @@ object PlaybackPolicy {
         }
 }
 
-sealed class PlayTarget {
-    data class Stream(val sources: List<Source>) : PlayTarget()
-    data class InAppPage(val url: String) : PlayTarget()
-    data class ExternalPage(val url: String?, val youtubeUrl: String? = null) : PlayTarget()
-    object Blocked : PlayTarget()
+sealed class PlayOption {
+    data class Direct(val sources: List<Source>) : PlayOption()
+    data class YouTube(val ref: YouTubeRef) : PlayOption()
+    data class Web(val url: String) : PlayOption()
 }

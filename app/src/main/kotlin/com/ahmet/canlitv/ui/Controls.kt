@@ -42,7 +42,7 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.ahmet.canlitv.model.Channel
-import com.ahmet.canlitv.model.PlayTarget
+import com.ahmet.canlitv.model.PlayOption
 import com.ahmet.canlitv.model.PlaybackPolicy
 
 /*
@@ -171,10 +171,11 @@ fun ChannelCard(
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
-                    when (PlaybackPolicy.resolve(channel)) {
-                        is PlayTarget.Stream, is PlayTarget.InAppPage -> "Uygulamada açılır"
-                        is PlayTarget.ExternalPage -> "Resmî kaynakta açılır"
-                        PlayTarget.Blocked -> "Açılamaz"
+                    when (PlaybackPolicy.options(channel).firstOrNull()) {
+                        is PlayOption.Direct -> "Doğrudan yayın"
+                        is PlayOption.YouTube -> "YouTube oynatıcısı"
+                        is PlayOption.Web -> "Resmî web sayfası"
+                        null -> "Yayın adresi yok"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

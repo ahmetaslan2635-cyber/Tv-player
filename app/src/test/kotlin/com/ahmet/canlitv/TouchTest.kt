@@ -45,7 +45,7 @@ class TouchTest {
         val app = AppHarness(compose).apply { start() }
         app.tap("Ulusal")
         app.tap("Örnek Kanal")
-        app.node("YouTube'da aç").assertIsDisplayed()
+        app.node("Çıkış").assertIsDisplayed()
         app.back()
         app.node("Örnek Kanal").assertIsDisplayed()
         app.back()
@@ -58,7 +58,7 @@ class TouchTest {
         app.tap("Ulusal")
         tapStar("Örnek Kanal favorilere ekle")
         assertEquals(listOf("ornek"), app.library.favorites)
-        compose.onNodeWithText("YouTube'da aç").assertDoesNotExist()
+        compose.onNodeWithText("Çıkış").assertDoesNotExist()
 
         app.tap("Favoriler")
         app.node("Örnek Kanal").assertIsDisplayed()
@@ -73,11 +73,15 @@ class TouchTest {
         val app = AppHarness(compose, listOf(ornek, ikinci)).apply { start() }
         app.tap("Ulusal")
         app.tap("Örnek Kanal")
+        // Görüntü başlamadan geçmişe yazılmaz.
         assertEquals(emptyList<String>(), app.library.recents)
-        app.tap("YouTube'da aç")
+        compose.youtubeEvent("state", 1)
         app.back()
+        app.back()
+        app.tap("Ulusal")
         app.tap("İkinci Kanal")
-        app.tap("YouTube'da aç")
+        compose.youtubeEvent("state", 1)
+        app.back()
         app.back()
         assertEquals(listOf("ikinci", "ornek"), app.library.recents)
 
