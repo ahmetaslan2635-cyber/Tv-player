@@ -43,14 +43,16 @@ object PlaybackPolicy {
         channel.sources.sortedBy { it.priority }.forEach { source ->
             when (source.type) {
                 SourceType.YOUTUBE -> YouTubeRef.parse(source.url)?.let { result += PlayOption.YouTube(it) }
-                SourceType.WEB -> if (isHttpsUrl(source.url)) result += PlayOption.Web(source.url)
+                SourceType.WEB -> if (isHttpsUrl(source.url)) result += PlayOption.Web(source.url, source.openInApp)
                 else -> Unit
             }
         }
         if (result.none { it is PlayOption.YouTube }) {
             channel.youtubeUrl?.let(YouTubeRef::parse)?.let { result += PlayOption.YouTube(it) }
         }
-        channel.livePageUrl?.takeIf(::isHttpsUrl)?.let { result += PlayOption.Web(it) }
+        channel.livePageUrl?.takeIf(::isHttpsUrl)?.let { url ->
+            if (result.none { it is PlayOption.Web && it.url == url }) result += PlayOption.Web(url)
+        }
         return result.distinct()
     }
 
@@ -73,5 +75,5 @@ object PlaybackPolicy {
 sealed class PlayOption {
     data class Direct(val sources: List<Source>) : PlayOption()
     data class YouTube(val ref: YouTubeRef) : PlayOption()
-    data class Web(val url: String) : PlayOption()
+    data class Web(val url: String, val openInApp: Boolean = false) : PlayOption()
 }

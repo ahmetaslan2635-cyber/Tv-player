@@ -19,6 +19,7 @@ object TestSamples {
         type: SourceType,
         url: String,
         evidence: String?,
+        openInApp: Boolean = false,
     ) = Channel(
         id = id,
         name = name,
@@ -29,6 +30,7 @@ object TestSamples {
                 type = type,
                 url = url,
                 priority = 1,
+                openInApp = openInApp,
                 permission = if (evidence == null) {
                     Permission()
                 } else {
@@ -66,6 +68,6 @@ object TestSamples {
     )
 
     val pages = listOf(
-        sample("test:webview", "Uygulama içi sayfa", SourceType.WEB, "https://example.com/", null),
+        sample("test:webview", "Uygulama içi sayfa", SourceType.WEB, "https://example.com/", null, openInApp = true),
     )
 }

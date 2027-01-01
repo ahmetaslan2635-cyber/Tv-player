@@ -70,6 +70,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.ahmet.canlitv.model.Channel
+import com.ahmet.canlitv.model.ChannelStatus
+import com.ahmet.canlitv.model.ChannelStatuses
 import com.ahmet.canlitv.model.PlayError
 import com.ahmet.canlitv.model.PlayOption
 import com.ahmet.canlitv.model.PlaybackPolicy
@@ -104,7 +106,7 @@ private fun sourceLabel(option: PlayOption?): String = when (option) {
 private fun switchLabel(option: PlayOption): String = when (option) {
     is PlayOption.Direct -> "Doğrudan yayın"
     is PlayOption.YouTube -> "YouTube'dan izle"
-    is PlayOption.Web -> "Resmî sayfayı aç"
+    is PlayOption.Web -> "Resmî yayın sayfasını aç"
 }
 
 /**
@@ -113,7 +115,13 @@ private fun switchLabel(option: PlayOption): String = when (option) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlayerScreen(channel: Channel, onWatched: () -> Unit, onExit: () -> Unit, onZap: ((Int) -> Unit)?) {
+fun PlayerScreen(
+    channel: Channel,
+    onWatched: () -> Unit,
+    onExit: () -> Unit,
+    onZap: ((Int) -> Unit)?,
+    onStatus: (ChannelStatus, String) -> Unit = { _, _ -> },
+) {
     val context = LocalContext.current
     val activity = context as ComponentActivity
     val options = remember(channel) { PlaybackPolicy.options(channel) }
@@ -125,16 +133,21 @@ fun PlayerScreen(channel: Channel, onWatched: () -> Unit, onExit: () -> Unit, on
     var fullscreen by remember { mutableStateOf(false) }
     var browsing by remember(channel.id, option) { mutableStateOf(false) }
     var presses by remember { mutableIntStateOf(0) }
-    val isWeb = option is PlayOption.Web
+    // "Tekrar dene" oynatıcıyı baştan kurar.
+    var attempt by remember(channel.id) { mutableIntStateOf(0) }
+    var pageChosen by remember(channel.id) { mutableStateOf(false) }
+    // Yayıncı sayfası, liste açıkça izin vermiyorsa yalnız kullanıcı seçince açılır.
+    val gated = option is PlayOption.Web && !option.openInApp && !pageChosen
+    val isWeb = option is PlayOption.Web && !gated
 
-    val session = remember(channel.id, option) {
+    val session = remember(channel.id, option, gated, attempt) {
         Session().also { session ->
             val onState: (PlayerState) -> Unit = { session.state = it }
             val onTap = { controls = if (option is PlayOption.Web) true else !controls }
             session.engine = when (option) {
                 is PlayOption.Direct -> LivePlayer(context, option.sources, onState) { session.info = it }
                 is PlayOption.YouTube -> YouTubePlayer(context, option.ref, onState, onTap)
-                is PlayOption.Web -> WebPagePlayer(context, option.url, onState, onTap)
+                is PlayOption.Web -> if (gated) null else WebPagePlayer(context, option.url, onState, onTap)
                 null -> null
             }
             session.engine?.setMuted(muted)
@@ -143,6 +156,7 @@ fun PlayerScreen(channel: Channel, onWatched: () -> Unit, onExit: () -> Unit, on
     val engine = session.engine
     val state = session.state
     val failure = when {
+        gated -> "Bu kanal uygulamanın oynatıcısında açılamıyor. Yalnız yayıncının resmî sayfasından izlenebilir."
         engine == null -> PlaybackPolicy.unavailableReason(channel)
         state is PlayerState.Failed -> state.error.message
         else -> null
@@ -195,6 +209,34 @@ fun PlayerScreen(channel: Channel, onWatched: () -> Unit, onExit: () -> Unit, on
         }
     }
 
+    // Bir uygulama içi kaynak açılmazsa sıradaki denenir; yayıncı sayfasına kendiliğinden geçilmez.
+    val report by rememberUpdatedState(onStatus)
+    LaunchedEffect(session, state) {
+        if (state is PlayerState.Failed) {
+            val next = options.getOrNull(optionIndex + 1)
+            val error = state.error
+            if (option !is PlayOption.Web && next != null && next !is PlayOption.Web &&
+                error.kind != PlayError.Kind.NO_INTERNET
+            ) {
+                optionIndex++
+            } else if (option !is PlayOption.Web || options.all { it is PlayOption.Web }) {
+                ChannelStatuses.from(error)?.let { report(it, error.message) }
+            }
+        } else if (state == PlayerState.Playing && option !is PlayOption.Web) {
+            report(ChannelStatus.VERIFIED_PLAYABLE, "Bu cihazda oynatıldı")
+        }
+    }
+
+    val pageIndex = options.indexOfFirst { it is PlayOption.Web }
+    fun openPage() {
+        pageChosen = true
+        optionIndex = pageIndex
+    }
+    fun tryAgain() {
+        if (option !is PlayOption.Web) optionIndex = 0
+        attempt++
+    }
+
     // Görüntü gerçekten açılınca kanal geçmişe yazılır.
     val watched by rememberUpdatedState(onWatched)
     val started = remember(channel.id) { mutableStateOf(false) }
@@ -209,6 +251,7 @@ fun PlayerScreen(channel: Channel, onWatched: () -> Unit, onExit: () -> Unit, on
     val mainButton = remember { FocusRequester() }
     var buttonsFocused by remember { mutableStateOf(false) }
     val canPause = engine?.canPause == true && failure == null
+    val failed = failure != null
 
     LaunchedEffect(failure != null) { if (failure != null) controls = true }
     LaunchedEffect(controls, presses, state, session) {
@@ -368,10 +411,17 @@ fun PlayerScreen(channel: Channel, onWatched: () -> Unit, onExit: () -> Unit, on
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val main = Modifier.focusRequester(mainButton)
+                val canRetry = failed && engine != null
                 if (canPause) {
                     AppButton(if (state == PlayerState.Paused) "Oynat" else "Duraklat", { togglePlay() }, main)
                 }
-                if (engine != null) {
+                if (canRetry) AppButton("Tekrar dene", { tryAgain() }, main)
+                if (failed) {
+                    AppButton("Kanal listesine dön", onExit, if (canRetry) Modifier else main)
+                    if (pageIndex >= 0 && (gated || option !is PlayOption.Web)) {
+                        AppButton("Resmî yayın sayfasını aç", { openPage() })
+                    }
+                } else if (engine != null) {
                     AppButton("Yeniden bağlan", { engine.retry() }, if (canPause) Modifier else main)
                 }
                 if (onZap != null) {
@@ -403,11 +453,19 @@ fun PlayerScreen(channel: Channel, onWatched: () -> Unit, onExit: () -> Unit, on
                         (engine as? WebPagePlayer)?.setBrowsing(true)
                     })
                 }
-                if (options.size > 1) {
-                    val next = (optionIndex + 1) % options.size
-                    AppButton(switchLabel(options[next]), { optionIndex = next })
+                if (options.size > 1 && !failed) {
+                    // Aynı türdeki yedek kaynaklar kendiliğinden denenir; düğme yalnız türü değiştirir.
+                    val next = options.indices
+                        .map { (optionIndex + 1 + it) % options.size }
+                        .firstOrNull { options[it].javaClass != option?.javaClass }
+                    if (next != null) {
+                        AppButton(switchLabel(options[next]), {
+                            pageChosen = options[next] is PlayOption.Web
+                            optionIndex = next
+                        })
+                    }
                 }
-                AppButton("Çıkış", onExit, if (engine == null) main else Modifier)
+                if (!failed) AppButton("Çıkış", onExit)
             }
         }
     }

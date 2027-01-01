@@ -13,8 +13,10 @@ import com.ahmet.canlitv.data.HttpsDownloader
 import com.ahmet.canlitv.data.LibraryStore
 import com.ahmet.canlitv.data.ListOrigin
 import com.ahmet.canlitv.data.RefreshResult
+import com.ahmet.canlitv.data.StatusStore
 import com.ahmet.canlitv.data.listNotice
 import com.ahmet.canlitv.model.Channel
+import com.ahmet.canlitv.model.CheckRecord
 import com.ahmet.canlitv.model.Library
 import com.ahmet.canlitv.ui.CanliTvApp
 import com.ahmet.canlitv.ui.theme.CanliTvTheme
@@ -42,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private var origin = ListOrigin.NONE
     private lateinit var libraryStore: LibraryStore
     private var library by mutableStateOf(Library())
+    private lateinit var statusStore: StatusStore
+    private var statuses by mutableStateOf<Map<String, CheckRecord>>(emptyMap())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +56,8 @@ class MainActivity : ComponentActivity() {
         }
         libraryStore = LibraryStore(File(filesDir, "kitaplik.txt"))
         library = libraryStore.load()
+        statusStore = StatusStore(File(filesDir, "durum.txt"))
+        statuses = statusStore.load()
         val version = appVersion()
         setContent {
             CanliTvTheme {
@@ -64,6 +70,11 @@ class MainActivity : ComponentActivity() {
                     onLibrary = { change ->
                         library = library.change()
                         libraryStore.save(library)
+                    },
+                    statuses = statuses,
+                    onStatus = { id, record ->
+                        statuses = statuses + (id to record)
+                        statusStore.save(statuses)
                     },
                 )
             }

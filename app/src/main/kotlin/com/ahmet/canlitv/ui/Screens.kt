@@ -32,6 +32,7 @@ import androidx.tv.material3.Text
 import com.ahmet.canlitv.TestSamples
 import com.ahmet.canlitv.model.Categories
 import com.ahmet.canlitv.model.Channel
+import com.ahmet.canlitv.model.ChannelStatus
 import com.ahmet.canlitv.model.Library
 
 internal const val NO_FAVORITES =
@@ -46,6 +47,7 @@ internal class CardActions(
     val onFocused: (String) -> Unit,
     val onOpen: (Channel) -> Unit,
     val onToggleFavorite: (Channel) -> Unit,
+    val status: (Channel) -> ChannelStatus,
 )
 
 internal class HomeScrolls(
@@ -215,7 +217,7 @@ private fun ChannelRow(
 @Composable
 private fun SampleRow(list: List<Channel>, scroll: ScrollState, cards: CardActions, focus: (String) -> Modifier) {
     CardRow(scroll) {
-        list.forEach { ChannelCard(it, false, { cards.onOpen(it) }, null, focus(it.id)) }
+        list.forEach { ChannelCard(it, cards.status(it), false, { cards.onOpen(it) }, null, focus(it.id)) }
     }
 }
 
@@ -223,6 +225,7 @@ private fun SampleRow(list: List<Channel>, scroll: ScrollState, cards: CardActio
 private fun Card(channel: Channel, modifier: Modifier, cards: CardActions, width: Dp = 200.dp) {
     ChannelCard(
         channel = channel,
+        status = cards.status(channel),
         favorite = channel.id in cards.favoriteIds,
         onClick = { cards.onOpen(channel) },
         onToggleFavorite = { cards.onToggleFavorite(channel) },
@@ -273,7 +276,12 @@ internal fun GridScreen(
 }
 
 @Composable
-internal fun SettingsScreen(versionName: String, library: Library, onClearRecents: () -> Unit) {
+internal fun SettingsScreen(
+    versionName: String,
+    library: Library,
+    onClearRecents: () -> Unit,
+    onDiagnostics: () -> Unit,
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -283,5 +291,6 @@ internal fun SettingsScreen(versionName: String, library: Library, onClearRecent
         Text("Favori kanal: ${library.favorites.size}")
         Text(if (library.recents.isEmpty()) "İzleme geçmişi boş." else "Geçmişteki kanal: ${library.recents.size}")
         AppButton("Geçmişi temizle", onClearRecents)
+        AppButton("Yayın Tanılama", onDiagnostics)
     }
 }

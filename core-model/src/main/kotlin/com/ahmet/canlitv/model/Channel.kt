@@ -20,6 +20,8 @@ data class Source(
     val url: String,
     val priority: Int,
     val permission: Permission = Permission(),
+    /** Yalnız WEB: kanala basınca yayıncı sayfası sormadan uygulama içinde açılır. */
+    val openInApp: Boolean = false,
 )
 
 data class Channel(

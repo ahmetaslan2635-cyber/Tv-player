@@ -47,6 +47,9 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.ahmet.canlitv.TestSamples
+import com.ahmet.canlitv.data.StreamCheck
+import com.ahmet.canlitv.model.ChannelStatuses
+import com.ahmet.canlitv.model.CheckRecord
 import com.ahmet.canlitv.model.Categories
 import com.ahmet.canlitv.model.Channel
 import com.ahmet.canlitv.model.Channels
@@ -58,6 +61,7 @@ internal enum class Screen(val title: String) {
     SEARCH("Kanal Ara"),
     SETTINGS("Ayarlar"),
     CATEGORY("Kategori"),
+    DIAGNOSTICS("Yayın Tanılama"),
 }
 
 internal val categoryColors = listOf(
@@ -75,7 +79,11 @@ fun CanliTvApp(
     onRetry: () -> Unit,
     library: Library = Library(),
     onLibrary: (Library.() -> Library) -> Unit = {},
+    statuses: Map<String, CheckRecord> = emptyMap(),
+    onStatus: (String, CheckRecord) -> Unit = { _, _ -> },
+    check: StreamCheck = remember { StreamCheck() },
 ) {
+    val diagnostics = rememberDiagnostics(check)
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var category by rememberSaveable { mutableStateOf("") }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -105,6 +113,7 @@ fun CanliTvApp(
         onFocused = { lastCard = it },
         onOpen = { openedId = it.id },
         onToggleFavorite = { channel -> onLibrary { toggleFavorite(channel.id) } },
+        status = { ChannelStatuses.of(it, statuses[it.id]) },
     )
 
     val opened = openedId?.let { id ->
@@ -124,6 +133,12 @@ fun CanliTvApp(
                 // Deneme kartları geçmişe yazılmaz.
                 onWatched = { if (channels.any { it.id == opened.id }) onLibrary { watched(opened.id) } },
                 onExit = { openedId = null },
+                onStatus = { status, detail ->
+                    if (channels.any { it.id == opened.id }) {
+                        val key = ChannelStatuses.key(opened)
+                        onStatus(opened.id, CheckRecord(status, System.currentTimeMillis(), detail, key))
+                    }
+                },
                 onZap = if (Channels.neighbor(zapList, opened.id, 1) == null) {
                     null
                 } else {
@@ -137,7 +152,7 @@ fun CanliTvApp(
     // Geri: alt ekrandan ana sayfaya, içerikten menüye, menüden çıkış.
     BackHandler(enabled = screen != Screen.HOME) {
         if (screen == Screen.CATEGORY) lastCard = categoryKey(category)
-        screen = Screen.HOME
+        screen = if (screen == Screen.DIAGNOSTICS) Screen.SETTINGS else Screen.HOME
     }
     // Dokunmatik kullanımda menü odağı yoktur; Geri uygulamadan çıkar.
     val usingKeys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
@@ -147,7 +162,7 @@ fun CanliTvApp(
 
     // İçeriğinde odaklanacak bir şey olmayan ekranlarda odak menüde kalır.
     val contentTakesFocus = when (screen) {
-        Screen.HOME, Screen.SEARCH -> true
+        Screen.HOME, Screen.SEARCH, Screen.DIAGNOSTICS -> true
         Screen.CATEGORY -> inCategory.isNotEmpty()
         Screen.FAVORITES -> favorites.isNotEmpty()
         Screen.SETTINGS -> false
@@ -203,7 +218,19 @@ fun CanliTvApp(
                     scroll = favoritesScroll,
                 )
                 Screen.SEARCH -> SearchScreen(channels, search, cards)
-                Screen.SETTINGS -> SettingsScreen(versionName, library) { onLibrary { clearRecents() } }
+                Screen.SETTINGS -> SettingsScreen(
+                    versionName,
+                    library,
+                    onClearRecents = { onLibrary { clearRecents() } },
+                    onDiagnostics = { screen = Screen.DIAGNOSTICS },
+                )
+                Screen.DIAGNOSTICS -> DiagnosticsScreen(
+                    channels = channels,
+                    statuses = statuses,
+                    diagnostics = diagnostics,
+                    onStatus = { id, result -> onStatus(id, ChannelStatuses.merge(statuses[id], result)) },
+                    onPlay = { openedId = it.id },
+                )
             }
         }
     }

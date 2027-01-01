@@ -13,7 +13,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import com.ahmet.canlitv.data.Fetched
+import com.ahmet.canlitv.data.StreamCheck
 import com.ahmet.canlitv.model.Channel
+import com.ahmet.canlitv.model.ChannelStatus
+import com.ahmet.canlitv.model.Source
+import com.ahmet.canlitv.model.SourceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -108,7 +113,7 @@ class PlayerAndWebViewTest {
         assertTrue(compose.webViews().isEmpty())
         assertEquals(emptyList<String>(), app.library.recents)
 
-        app.tap("Resmî sayfayı aç")
+        app.tap("Resmî yayın sayfasını aç")
         val page = compose.webViews().single()
         assertEquals("https://example.org/canli", shadowOf(page).lastLoadedUrl)
         compose.runOnUiThread { shadowOf(page).webViewClient.onPageFinished(page, "https://example.org/canli") }
@@ -124,7 +129,7 @@ class PlayerAndWebViewTest {
         compose.onNodeWithText("geçerli bir yayın adresi yok", substring = true).assertExists()
         assertTrue(compose.webViews().isEmpty())
         app.node("Yeniden bağlan").assertDoesNotExist()
-        app.tap("Çıkış")
+        app.tap("Kanal listesine dön")
         app.node("Boş Kanal").assertExists()
     }
 
@@ -161,6 +166,7 @@ class PlayerAndWebViewTest {
     fun aPageServerErrorIsNeitherRetriedForeverNorRecorded() {
         val url = "https://example.org/canli"
         val app = open(Channel("sayfa", "Sayfa Kanalı", "ulusal", livePageUrl = url))
+        app.tap("Resmî yayın sayfasını aç")
         repeat(3) {
             val view = compose.webViews().single()
             compose.runOnUiThread {
@@ -174,6 +180,78 @@ class PlayerAndWebViewTest {
         compose.onNodeWithText("(500)", substring = true).assertExists()
         assertTrue(compose.webViews().isEmpty())
         assertEquals(emptyList<String>(), app.library.recents)
+    }
+
+    @Test
+    fun aPageOnlyChannelOpensNothingUntilTheUserChoosesThePage() {
+        val app = open(Channel("sayfa", "Sayfa Kanalı", "ulusal", livePageUrl = "https://example.org/canli"))
+        assertTrue(compose.webViews().isEmpty())
+        assertNull(shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity)
+        compose.onNodeWithText("yayıncının resmî sayfasından", substring = true).assertExists()
+        app.node("Kanal listesine dön").assertExists()
+        app.node("Tekrar dene").assertDoesNotExist()
+        app.tap("Resmî yayın sayfasını aç")
+        assertEquals("https://example.org/canli", shadowOf(compose.webViews().single()).lastLoadedUrl)
+    }
+
+    @Test
+    fun aPageTheListMarksStillOpensAtOnce() {
+        val url = "https://www.tabii.com/tr/watch/live/trt1"
+        val source = Source("s", SourceType.WEB, url, 1, openInApp = true)
+        open(Channel("trt", "TRT 1", "ulusal", sources = listOf(source)))
+        assertEquals(url, shadowOf(compose.webViews().single()).lastLoadedUrl)
+    }
+
+    private val videoThenChannel = ornek.copy(
+        sources = listOf(
+            Source("v", SourceType.YOUTUBE, "https://www.youtube.com/watch?v=abcdefghijk", 1),
+            Source("c", SourceType.YOUTUBE, "https://www.youtube.com/channel/${youtubeId("ornek")}", 2),
+        ),
+        livePageUrl = "https://example.org/canli",
+    )
+
+    @Test
+    fun aRefusedVideoFallsBackToTheChannelStreamThenExplainsItself() {
+        val app = open(videoThenChannel)
+        assertTrue("embed/abcdefghijk" in loaded(compose.webViews().single()).data)
+        compose.youtubeEvent("error", 150)
+        assertTrue("live_stream" in loaded(compose.webViews().single()).data)
+        compose.youtubeEvent("error", 150)
+        assertTrue(compose.webViews().isEmpty())
+        assertEquals(ChannelStatus.ACCESS_RESTRICTED, app.statuses["ornek"]?.status)
+
+        app.tap("Tekrar dene")
+        assertTrue("embed/abcdefghijk" in loaded(compose.webViews().single()).data)
+        app.tap("Çıkış")
+    }
+
+    @Test
+    fun onlyRealPlaybackMarksTheChannelAsWorking() {
+        val app = open(ornek)
+        compose.youtubeEvent("ready")
+        assertNull(app.statuses["ornek"])
+        compose.youtubeEvent("state", 1)
+        assertEquals(ChannelStatus.VERIFIED_PLAYABLE, app.statuses["ornek"]?.status)
+        app.tap("Çıkış")
+        app.node("● Çalışıyor").assertExists()
+    }
+
+    @Test
+    fun diagnosticsChecksEveryChannelAndBackReturnsToSettings() {
+        val page = Channel("sayfa", "Sayfa Kanalı", "ulusal", livePageUrl = "https://example.org/canli")
+        val check = StreamCheck({ _, _ -> Fetched(403, ByteArray(0)) }, { 0L })
+        val app = AppHarness(compose, listOf(ornek, page), check = check).apply { start() }
+        app.tap("Ayarlar")
+        app.tap("Yayın Tanılama")
+        app.tap("Tüm kanalları denetle")
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            app.statuses.size == 2
+        }
+        assertEquals(ChannelStatus.ACCESS_RESTRICTED, app.statuses["sayfa"]?.status)
+        compose.onNodeWithText("Sayfa Kanalı — Erişim kısıtlı").assertExists()
+        app.back()
+        app.node("Yayın Tanılama").assertExists()
     }
 
     private fun serverError() = WebResourceResponse("text/html", "utf-8", 500, "Hata", emptyMap(), null)

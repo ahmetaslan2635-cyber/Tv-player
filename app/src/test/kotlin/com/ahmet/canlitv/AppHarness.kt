@@ -12,7 +12,10 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import com.ahmet.canlitv.data.Fetched
+import com.ahmet.canlitv.data.StreamCheck
 import com.ahmet.canlitv.model.Channel
+import com.ahmet.canlitv.model.CheckRecord
 import com.ahmet.canlitv.model.Library
 import com.ahmet.canlitv.ui.CanliTvApp
 import com.ahmet.canlitv.ui.theme.CanliTvTheme
@@ -35,7 +38,9 @@ class AppHarness(
     private val compose: AppRule,
     channels: List<Channel> = listOf(ornek),
     initial: Library = Library(),
+    private val check: StreamCheck = StreamCheck({ _, _ -> Fetched(200, ByteArray(0)) }),
 ) {
+    var statuses by mutableStateOf<Map<String, CheckRecord>>(emptyMap())
     var library by mutableStateOf(initial)
     var channels by mutableStateOf(channels)
 
@@ -45,6 +50,8 @@ class AppHarness(
                 CanliTvApp(
                     channels = this.channels, versionName = "t", listNotice = null, onRetry = {},
                     library = library, onLibrary = { library = library.it() },
+                    statuses = statuses, onStatus = { id, record -> statuses = statuses + (id to record) },
+                    check = check,
                 )
             }
         }

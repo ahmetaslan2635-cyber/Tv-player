@@ -20,7 +20,8 @@ data class PlayError(val kind: Kind, val httpStatus: Int? = null) {
             Kind.OFFLINE -> "Yayın şu anda çevrimdışı veya sona erdi."
             Kind.SSL -> "Güvenli bağlantı kurulamadı (SSL). Cihazın tarih ve saat ayarını kontrol edin."
             Kind.INVALID_URL -> "Yayın adresi geçersiz."
-            Kind.NOT_EMBEDDABLE -> "Yayıncı bu yayının uygulama içinde oynatılmasına izin vermiyor."
+            Kind.NOT_EMBEDDABLE -> "YouTube bu yayının uygulama içinde oynatılmasına izin vermiyor " +
+                "(yayıncı kısıtlaması veya YouTube'un oturum doğrulaması olabilir)."
             Kind.OTHER -> "Yayın açılamadı."
         }
 

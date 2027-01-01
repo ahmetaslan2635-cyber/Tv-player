@@ -42,8 +42,7 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.ahmet.canlitv.model.Channel
-import com.ahmet.canlitv.model.PlayOption
-import com.ahmet.canlitv.model.PlaybackPolicy
+import com.ahmet.canlitv.model.ChannelStatus
 
 /*
  * `androidx.tv.material3` içindeki Card ve Button yalnız kumanda tuşlarını dinler; telefonda
@@ -151,6 +150,7 @@ fun AppCard(
 @Composable
 fun ChannelCard(
     channel: Channel,
+    status: ChannelStatus,
     favorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: (() -> Unit)?,
@@ -171,14 +171,10 @@ fun ChannelCard(
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
-                    when (PlaybackPolicy.options(channel).firstOrNull()) {
-                        is PlayOption.Direct -> "Doğrudan yayın"
-                        is PlayOption.YouTube -> "YouTube oynatıcısı"
-                        is PlayOption.Web -> "Resmî web sayfası"
-                        null -> "Yayın adresi yok"
-                    },
+                    "● ${status.label}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = toneColor(status.tone),
+                    maxLines = 1,
                 )
             }
         }

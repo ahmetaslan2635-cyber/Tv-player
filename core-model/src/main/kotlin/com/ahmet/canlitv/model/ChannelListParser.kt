@@ -82,6 +82,7 @@ object ChannelListParser {
             type = type,
             url = url,
             priority = json.int("priority") ?: 1,
+            openInApp = (json["openInApp"] as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true,
             permission = Permission(
                 status = when (permission?.string("status")) {
                     "allowed" -> PermissionStatus.ALLOWED
