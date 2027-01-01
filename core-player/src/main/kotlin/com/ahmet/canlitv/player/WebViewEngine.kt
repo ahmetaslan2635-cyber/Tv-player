@@ -37,6 +37,7 @@ abstract class WebViewEngine internal constructor(
     private var viewContext: Context = context
     private var started = false
     private var failed = false
+    private var errorPending = false
     private var retries = 0
 
     protected open val timeoutMs = 20_000L
@@ -83,6 +84,7 @@ abstract class WebViewEngine internal constructor(
         val parent = container ?: return
         detach()
         failed = false
+        errorPending = false
         onState(PlayerState.Loading)
         if (!isOnline(appContext)) {
             fail(PlayError(PlayError.Kind.NO_INTERNET))
@@ -125,9 +127,14 @@ abstract class WebViewEngine internal constructor(
         view.destroy()
     }
 
-    /** Yüklendiği anlaşıldı; zaman aşımı iptal. */
-    protected fun loaded() {
+    /** Yanıt geldi; zaman aşımı iptal. Tek başına başarı sayılmaz. */
+    protected fun answered() {
         handler.removeCallbacks(timeout)
+    }
+
+    /** Gerçekten açıldı; yeniden deneme hakkı yenilenir. */
+    protected fun succeeded() {
+        answered()
         retries = 0
     }
 
@@ -150,7 +157,7 @@ abstract class WebViewEngine internal constructor(
             request.isForMainFrame && blocks(request.url)
 
         override fun onPageFinished(view: WebView, url: String) {
-            if (view === webView && !failed) pageFinished()
+            if (view === webView && !failed && !errorPending) pageFinished()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -174,6 +181,8 @@ abstract class WebViewEngine internal constructor(
 
     /** WebView kendi geri çağrısı içinde yok edilmesin. */
     private fun post(error: PlayError) {
+        // WebView hata sayfasını da "yüklendi" diye bildirir; o bildirim başarı sayılmaz.
+        errorPending = true
         val source = webView
         handler.post { if (webView === source) fail(error) }
     }

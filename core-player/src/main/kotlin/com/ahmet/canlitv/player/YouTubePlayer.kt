@@ -78,7 +78,7 @@ class YouTubePlayer(
 
         @JavascriptInterface
         fun ready() = onMain {
-            loaded()
+            answered()
             if (muted) setMuted(true)
             // Otomatik başlatma engellenirse kullanıcı "Oynat"a basabilsin.
             onState(PlayerState.Paused)
@@ -88,7 +88,7 @@ class YouTubePlayer(
         fun state(code: Int) = onMain {
             when (code) {
                 1 -> {
-                    loaded()
+                    succeeded()
                     onState(PlayerState.Playing)
                 }
                 2 -> onState(PlayerState.Paused)

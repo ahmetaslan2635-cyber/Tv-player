@@ -46,7 +46,7 @@ class WebPagePlayer(
     override fun blocks(url: Uri): Boolean = url.scheme != "https" || url.host != Uri.parse(this.url).host
 
     override fun pageFinished() {
-        loaded()
+        succeeded()
         onState(PlayerState.Page)
     }
 
