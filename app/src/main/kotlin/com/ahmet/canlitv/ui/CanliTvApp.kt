@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -84,6 +85,12 @@ fun CanliTvApp(
     check: StreamCheck = remember { StreamCheck() },
 ) {
     val diagnostics = rememberDiagnostics(check)
+    // Sonuç geç gelebilir; birleştirme her zaman güncel durumlarla yapılır.
+    val currentStatuses by rememberUpdatedState(statuses)
+    val currentOnStatus by rememberUpdatedState(onStatus)
+    val onChecked: (String, CheckRecord) -> Unit = remember {
+        { id, result -> currentOnStatus(id, ChannelStatuses.merge(currentStatuses[id], result)) }
+    }
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var category by rememberSaveable { mutableStateOf("") }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -228,7 +235,7 @@ fun CanliTvApp(
                     channels = channels,
                     statuses = statuses,
                     diagnostics = diagnostics,
-                    onStatus = { id, result -> onStatus(id, ChannelStatuses.merge(statuses[id], result)) },
+                    onChecked = onChecked,
                     onPlay = { openedId = it.id },
                 )
             }

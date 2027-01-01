@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -98,11 +97,10 @@ internal fun DiagnosticsScreen(
     channels: List<Channel>,
     statuses: Map<String, CheckRecord>,
     diagnostics: Diagnostics,
-    onStatus: (String, CheckRecord) -> Unit,
+    onChecked: (String, CheckRecord) -> Unit,
     onPlay: (Channel) -> Unit,
 ) {
     var filter by remember { mutableStateOf(StatusFilter.ALL) }
-    val record by rememberUpdatedState(onStatus)
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -132,7 +130,7 @@ internal fun DiagnosticsScreen(
                     if (diagnostics.remaining > 0) {
                         diagnostics.cancel()
                     } else {
-                        diagnostics.start(channels) { id, result -> record(id, result) }
+                        diagnostics.start(channels, onChecked)
                     }
                 },
                 Modifier.focusRequester(first),
@@ -159,9 +157,7 @@ internal fun DiagnosticsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        AppButton("Denetle: ${channel.name}", {
-                            diagnostics.start(listOf(channel)) { id, result -> record(id, result) }
-                        })
+                        AppButton("Denetle: ${channel.name}", { diagnostics.start(listOf(channel), onChecked) })
                         AppButton("Oynat: ${channel.name}", { onPlay(channel) })
                     }
                 }
