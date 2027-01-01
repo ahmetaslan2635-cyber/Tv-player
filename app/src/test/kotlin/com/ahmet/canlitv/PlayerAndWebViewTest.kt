@@ -1,6 +1,10 @@
 package com.ahmet.canlitv
 
 import android.app.Application
+import android.net.Uri
+import android.os.Looper
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.click
@@ -20,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 /** Oynatıcı ekranının davranışı denenir; gerçek video oynatma DENENMEZ. */
 @RunWith(RobolectricTestRunner::class)
@@ -132,5 +137,53 @@ class PlayerAndWebViewTest {
         app.tap("Çıkış")
         app.node("HLS denemesi").assertExists()
         assertEquals(emptyList<String>(), app.library.recents)
+    }
+
+    private fun waitForRetry() {
+        compose.runOnUiThread { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3)) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aFailingEmbedIsRetriedOnlyTwice() {
+        open(ornek)
+        repeat(3) {
+            // Oynatıcı her seferinde hazır olup sonra hata veriyor.
+            compose.youtubeEvent("ready")
+            compose.youtubeEvent("error", 100)
+            waitForRetry()
+        }
+        compose.onNodeWithText("çevrimdışı", substring = true).assertExists()
+        assertTrue(compose.webViews().isEmpty())
+    }
+
+    @Test
+    fun aPageServerErrorIsNeitherRetriedForeverNorRecorded() {
+        val url = "https://example.org/canli"
+        val app = open(Channel("sayfa", "Sayfa Kanalı", "ulusal", livePageUrl = url))
+        repeat(3) {
+            val view = compose.webViews().single()
+            compose.runOnUiThread {
+                val client = shadowOf(view).webViewClient
+                client.onReceivedHttpError(view, mainFrame(url), serverError())
+                // WebView hata sayfasını da "bitti" diye bildirir.
+                client.onPageFinished(view, url)
+            }
+            waitForRetry()
+        }
+        compose.onNodeWithText("(500)", substring = true).assertExists()
+        assertTrue(compose.webViews().isEmpty())
+        assertEquals(emptyList<String>(), app.library.recents)
+    }
+
+    private fun serverError() = WebResourceResponse("text/html", "utf-8", 500, "Hata", emptyMap(), null)
+
+    private fun mainFrame(url: String) = object : WebResourceRequest {
+        override fun getUrl(): Uri = Uri.parse(url)
+        override fun isForMainFrame() = true
+        override fun isRedirect() = false
+        override fun hasGesture() = false
+        override fun getMethod() = "GET"
+        override fun getRequestHeaders() = emptyMap<String, String>()
     }
 }
