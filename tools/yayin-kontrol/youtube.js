@@ -4,6 +4,13 @@
 const fs = require('fs');
 const { chromium } = require('playwright');
 
+// Karşılaştırma: kanalın o günkü canlı videosu (2027-01-02) doğrudan video kimliğiyle.
+const VIDEOS = { 'kanal-d': 'aF0JHlI5VJ0', atv: 'HAgaEC2CMyM', 'show-tv': 'WxeHEn5N1vk',
+  'star-tv': '82O6yOy_XwE', tv2: 'RroNEvQ0Wuo', 'trt-haber': 'wQyRme4Sans', ntv: 'pqq5c6k70kk',
+  'cnn-turk': '6N8_r2uwLEc', 'a-haber': 'LQwQwLysG2c', 'tgrt-haber': 'WX29nlgdqho',
+  'ulke-tv': 'ZjNKzPq0Fww', 'sozcu-tv': 'ztmY_cCtUl0', 'a-spor': 'fxYtDJahTuM',
+  haberturk: 'LKrcsLN1-n0', kontrol: 'M7lc1UVf-VE' };
+
 const ORIGIN = 'https://com.ahmet.canlitv';
 const flags = 'enablejsapi=1&autoplay=1&playsinline=1&rel=0&fs=0&origin=' + ORIGIN;
 
@@ -59,6 +66,10 @@ async function probe(browser, src) {
     if (!id) continue;
     const src = `https://www.youtube.com/embed/live_stream?channel=${id}&${flags}`;
     console.log('SONUC ' + JSON.stringify({ channel: channel.id, ...(await probe(browser, src)) }));
+  }
+  for (const [channel, video] of Object.entries(VIDEOS)) {
+    const src = `https://www.youtube.com/embed/${video}?${flags}`;
+    console.log('VIDEO ' + JSON.stringify({ channel, ...(await probe(browser, src)) }));
   }
   await browser.close();
 })();
