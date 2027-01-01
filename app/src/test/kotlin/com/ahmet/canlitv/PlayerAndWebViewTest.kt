@@ -30,6 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
 
 /** Oynatıcı ekranının davranışı denenir; gerçek video oynatma DENENMEZ. */
 @RunWith(RobolectricTestRunner::class)
@@ -252,6 +253,30 @@ class PlayerAndWebViewTest {
         compose.onNodeWithText("Sayfa Kanalı — Erişim kısıtlı").assertExists()
         app.back()
         app.node("Yayın Tanılama").assertExists()
+    }
+
+    @Test
+    fun aLateCheckResultDoesNotEraseWhatWasWatchedMeanwhile() {
+        val gate = CountDownLatch(1)
+        val check = StreamCheck({ _, _ ->
+            gate.await()
+            Fetched(200, ByteArray(0))
+        }, { 5L })
+        val app = AppHarness(compose, listOf(ornek), check = check).apply { start() }
+        app.tap("Ayarlar")
+        app.tap("Yayın Tanılama")
+        app.tap("Denetle: ${ornek.name}")
+        app.tap("Ana Sayfa")
+        app.tap(ornek.name)
+        compose.youtubeEvent("state", 1)
+        app.tap("Çıkış")
+
+        gate.countDown()
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            app.statuses["ornek"]?.checkedAt == 5L
+        }
+        assertEquals(ChannelStatus.VERIFIED_PLAYABLE, app.statuses["ornek"]?.status)
     }
 
     private fun serverError() = WebResourceResponse("text/html", "utf-8", 500, "Hata", emptyMap(), null)
