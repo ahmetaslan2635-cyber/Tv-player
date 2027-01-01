@@ -262,7 +262,9 @@ class PlayerAndWebViewTest {
             gate.await()
             Fetched(200, ByteArray(0))
         }, { 5L })
-        val app = AppHarness(compose, listOf(ornek), check = check).apply { start() }
+        // Video kimlikli kaynak: denetim sunucuya sorar, yani bekletilebilir.
+        val video = ornek.copy(youtubeUrl = "https://www.youtube.com/watch?v=abcdefghijk")
+        val app = AppHarness(compose, listOf(video), check = check).apply { start() }
         app.tap("Ayarlar")
         app.tap("Yayın Tanılama")
         app.tap("Denetle: ${ornek.name}")
