@@ -76,9 +76,9 @@ class TouchTest {
         // Görüntü başlamadan geçmişe yazılmaz.
         assertEquals(emptyList<String>(), app.library.recents)
         compose.youtubeEvent("state", 1)
+        // İlk Geri kontrolleri gizler, ikincisi kanal listesine döner.
         app.back()
         app.back()
-        app.tap("Ulusal")
         app.tap("İkinci Kanal")
         compose.youtubeEvent("state", 1)
         app.back()
