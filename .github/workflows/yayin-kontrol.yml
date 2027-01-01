@@ -1,0 +1,19 @@
+name: Yayın kontrolü
+on:
+  workflow_dispatch:
+  push:
+    branches: ['asama-*']
+    paths: ['tools/yayin-kontrol/**', '.github/workflows/yayin-kontrol.yml']
+permissions:
+  contents: read
+jobs:
+  youtube:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.56.1
+      - run: xvfb-run -a node tools/yayin-kontrol/youtube.js
