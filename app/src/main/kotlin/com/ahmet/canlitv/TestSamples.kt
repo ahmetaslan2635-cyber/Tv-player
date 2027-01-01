@@ -51,8 +51,9 @@ object TestSamples {
         ),
         sample(
             "test:mp4", "MP4 denemesi", SourceType.MP4,
-            "https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4",
-            "https://peach.blender.org/about/",
+            // Kısa (döngüsüz) bir klip: bitince "yayın sona erdi" denmesi beklenir.
+            "https://raw.githubusercontent.com/mdn/shared-assets/main/videos/flower.mp4",
+            "https://github.com/mdn/shared-assets#readme",
         ),
         sample(
             "test:broken", "Hata denemesi", SourceType.HLS,

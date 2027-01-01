@@ -1,3 +1,62 @@
+# Aşama 5 – Uygulama içi oynatıcı: değişiklik ve test raporu (01.01.2027, sürüm 0.5.0)
+
+## Önemli sınır
+Listedeki 55 gerçek kanalın **hiçbirinde izinli doğrudan yayın adresi yok**. Gerçek kanallar uygulama içinde şöyle açılır: 21 kanal önce YouTube'un resmî gömülü oynatıcısı, 34 kanal önce yayıncının resmî sayfası. 33 kanalda YouTube seçeneği var. ExoPlayer bugün yalnız deneme yayınlarını oynatır.
+
+## Yenilikler
+- Kanala basınca her zaman uygulama içi tam ekran oynatıcı açılır. "YouTube'da aç" ve "tarayıcıda aç" ekranları kaldırıldı.
+- HLS, DASH, MP4 (Media3 ExoPlayer); YouTube resmî IFrame oynatıcısı; resmî web sayfası.
+- Duraklat, ses, canlıya dön, önceki/sonraki kanal, yeniden bağlan, kalite (Otomatik ve çözünürlükler), tam ekran, kaynak değiştirme, çıkış, logo, yükleniyor göstergesi.
+- Kumanda: CH+/CH- ve medya ileri/geri tuşları kanal değiştirir. Geri: kontroller açıksa ve yayın oynuyorsa önce kontrolleri gizler, sonra listeye döner.
+- Türkçe hata mesajları (403, 404, 5xx, internet yok, zaman aşımı, biçim, çevrimdışı, SSL, geçersiz adres, gömmeye izin yok). Geçici hatalarda en fazla 2 otomatik deneme.
+- Kanal türleri: `hls`, `dash`, `mp4`, `youtube`, `web`, `unavailable`.
+- Sürüm 0.5.0. `versionCode` derleme numarasından gelir (5'ten büyük; geri düşürülmedi).
+
+## Türe göre eksikler
+| | Doğrudan | YouTube | Resmî sayfa |
+|---|---|---|---|
+| Duraklat, ses | var | var | yok (sayfanın kendi düğmeleri) |
+| Kalite seçimi | uygun yayında | yok (YouTube yönetir) | yok |
+| Canlıya dön | var | var | yok ("Yeniden bağlan") |
+
+- YouTube oynatıcısının üstüne bir şey bindirmek yasak olduğu için kontroller açıkken görüntü küçülür.
+- O an canlı yayını olmayan bir YouTube kanalında oynatıcı kendi "kullanılamıyor" yazısını gösterebilir; uygulama bunu her zaman algılayamaz. Kaynak değiştirme düğmesini kullanın.
+- Birden çok canlı yayını olan kanallarda hangisinin açılacağına YouTube karar verir.
+- Kullanım koşulları başka mecrayı yasaklayan 17 kanalın resmî sayfası ve YouTube yayını artık uygulama içinde gösteriliyor (önceden tarayıcıya gönderiliyordu). İstemezseniz kaynakları `unavailable` yapılabilir.
+
+## Dosyalar
+| Dosya | Değişiklik |
+|---|---|
+| core-model: `YouTubeRef`, `PlayError`, `Qualities` (yeni); `PlaybackPolicy`, `Channel`, `Channels`, `ChannelListParser` | Türler, açılma sırası, hata metinleri, kanal geçişi |
+| core-player: `WebViewEngine`, `YouTubePlayer`, `WebPagePlayer`, `PlaybackErrors`, `AndroidManifest.xml` (yeni); `LivePlayer`, `PlaybackEngine` | Oynatıcı motorları |
+| app: `PlayerScreen`, `CanliTvApp`, `Controls`, `Screens`, `TestSamples`; `PageScreens` silindi; manifest (`ACCESS_NETWORK_STATE`), `build.gradle.kts` (0.5.0, test için media3) | Arayüz |
+| `channels/channels.json` | 33 kanala `youtube` kaynağı |
+| Testler | `PlayerLogicTest`, `PlaybackErrorTest` yeni; diğerleri yeni davranışa göre güncellendi |
+
+Yeni çalışma zamanı kütüphanesi yok.
+
+## Test sonuçları (GitHub Actions)
+**Başarılı:** birim ve arayüz testleri (Robolectric, benzetim), `lintDebug`, `assembleDebug`.
+
+**Geliştirme sırasında başarısız olanlar:** test kodunda yanlış yöntem adı; ağ denetimi test ortamında "çevrimdışı" diyordu; bir testte yanlış ekran varsayımı; lint eksik izin buldu; yeni testler sınırsız yeniden bağlanma hatasını yakaladı. Hepsi düzeltildi.
+
+**Yapılmayan testler (başarılı sayılmamalı):**
+- Hiçbir video gerçekten oynatılmadı: HLS, DASH, MP4, YouTube ve resmî sayfalar.
+- Gerçek TV, telefon, tablet veya emülatör denemesi yok; ekran görüntüsü alınmadı, yerleşim gözle görülmedi.
+- Kalite seçimi, tam ekran ve ekran döndürme, "Sayfada gezin", zaman aşımı otomatik denenmedi.
+- Bellek sızıntısı ölçülmedi (yalnız eski oynatıcının yok edildiği denendi).
+
+## Telefonda ve Axen TV'de denenecekler
+- [ ] HLS, DASH, MP4 deneme kartları (MP4 kısa kliptir, bitince "sona erdi" der)
+- [ ] YouTube'lu bir kanal (ör. NTV, Kanal D): görüntü ve ses
+- [ ] Yalnız sayfalı bir kanal (ör. Beyaz TV): sayfadaki video oynuyor mu, "Sayfada gezin" kumandayla kullanılabiliyor mu
+- [ ] Sonraki/önceki kanal: eski ses kesiliyor mu
+- [ ] Ana ekrana çıkınca ses kesiliyor mu
+- [ ] Telefonda dikey/yatay ve "Tam ekran"
+- [ ] İnterneti kapatıp mesajı görme
+
+---
+
 # Aşama 4 – Değişiklik ve test raporu (31.12.2026, sürüm 0.4.0)
 
 ## Yenilikler

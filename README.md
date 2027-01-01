@@ -1,6 +1,6 @@
 # Canlı TV – Resmî Yayınlar
 
-Android TV için, yalnız izni doğrulanmış yasal yayınları oynatan uygulama. Kişisel kullanım içindir.
+Android TV, telefon ve tablet için canlı TV uygulaması. Yalnız izinli doğrudan yayınlar, resmî YouTube oynatıcısı ve yayıncıların resmî sayfaları kullanılır. Kişisel kullanım içindir.
 
 ## APK nasıl üretilir
 
@@ -27,14 +27,19 @@ Depoda **Settings → Secrets and variables → Actions** altında `SIGNING_KEYS
 
 ## Kanal listesi
 
-Bu depo özel kalır. Uygulama listeyi ayrı ve **herkese açık** `tv-player-kanallar` deposundaki `channels/channels.json` dosyasından okur.
+Uygulama listeyi bu (herkese açık) deponun `main` dalındaki `channels/channels.json` dosyasından okur. Adres tek yerde tutulur: `gradle.properties` içindeki `channelListUrl`. Uygulamaya anahtar veya parola konmaz. Aynı dosya APK'ya yedek olarak da girer.
 
-1. GitHub'da **New repository**: ad `tv-player-kanallar`, görünürlük **Public**, "Add a README" işaretli.
-2. **Add file → Create new file**: ad `channels/channels.json`, içine bu depodaki aynı dosyanın içeriği. **Commit** (`main` dalı).
-3. Adresi gizli pencerede açın; JSON görünmeli.
+Kaynak türleri (`sources[].type`):
 
-Adres tek yerde tutulur: `gradle.properties` içindeki `channelListUrl`. Uygulamaya anahtar veya parola konmaz.
+| Tür | Nasıl açılır |
+|---|---|
+| `hls`, `dash`, `mp4` | ExoPlayer. Yalnız `permission.status = allowed`, kanıt adresi ve tarih varsa |
+| `youtube` | YouTube'un resmî gömülü oynatıcısı (`/channel/UC…` veya video adresi) |
+| `web` (eski adı `web_page`) | Yayıncının resmî sayfası, uygulama içinde, değiştirilmeden |
+| `unavailable` | Açılmaz; kullanıcıya bildirilir |
 
-Liste değiştirmek için **açık depodaki** dosyayı düzenleyin. Bu depodaki kopya yalnız APK'ya giren yedektir: hiç liste indirilememişse gösterilir.
+## Oynatıcı mimarisi
 
-**Liste erişimi** adlı Actions işi adresi kimliksiz indirip doğrular; açık depo oluşturulana kadar başarısız görünür.
+- `core-model`: `PlaybackPolicy.options()` bir kanalın açılma yollarını sırayla verir; `PlayError`, `YouTubeRef`, `Qualities` saf Kotlin'dir.
+- `core-player`: `PlaybackEngine` arayüzü; `LivePlayer` (Media3), `YouTubePlayer` ve `WebPagePlayer` (ikisi `WebViewEngine` üzerinde).
+- `app`: tek ekran, `PlayerScreen`. Kanal veya kaynak değişince eski motor kapatılır (ses dahil), sonra yenisi kurulur.
