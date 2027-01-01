@@ -2,7 +2,6 @@ package com.ahmet.canlitv.player
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.view.View
 import com.ahmet.canlitv.model.PlayError
 
@@ -40,11 +39,8 @@ sealed class PlayerState {
 /** Seçilebilir görüntü yükseklikleri ve yayının canlı olup olmadığı. */
 data class StreamInfo(val heights: List<Int> = emptyList(), val live: Boolean = true)
 
+/** Etkin bir ağ var mı. Ağ olup internete çıkılamıyorsa bu, yükleme hatasında anlaşılır. */
 internal fun isOnline(context: Context): Boolean {
     val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
-    return runCatching {
-        val network = manager.activeNetwork ?: return false
-        // Yetenek bilgisi okunamazsa bağlantı var sayılır; gerçek hata zaten ayrıca yakalanır.
-        manager.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ?: true
-    }.getOrDefault(true)
+    return runCatching { manager.activeNetwork != null }.getOrDefault(true)
 }
