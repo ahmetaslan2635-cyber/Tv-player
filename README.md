@@ -35,11 +35,13 @@ Kaynak türleri (`sources[].type`):
 |---|---|
 | `hls`, `dash`, `mp4` | ExoPlayer. Yalnız `permission.status = allowed`, kanıt adresi ve tarih varsa |
 | `youtube` | YouTube'un resmî gömülü oynatıcısı (`/channel/UC…` veya video adresi) |
-| `web` (eski adı `web_page`) | Yayıncının resmî sayfası, uygulama içinde, değiştirilmeden |
+| `web` (eski adı `web_page`) | Yayıncının resmî sayfası, uygulama içinde, değiştirilmeden. Yalnız kullanıcı seçince açılır; `"openInApp": true` ise kanala basınca açılır |
 | `unavailable` | Açılmaz; kullanıcıya bildirilir |
 
 ## Oynatıcı mimarisi
 
 - `core-model`: `PlaybackPolicy.options()` bir kanalın açılma yollarını sırayla verir; `PlayError`, `YouTubeRef`, `Qualities` saf Kotlin'dir.
 - `core-player`: `PlaybackEngine` arayüzü; `LivePlayer` (Media3), `YouTubePlayer` ve `WebPagePlayer` (ikisi `WebViewEngine` üzerinde).
-- `app`: tek ekran, `PlayerScreen`. Kanal veya kaynak değişince eski motor kapatılır (ses dahil), sonra yenisi kurulur.
+- Bir uygulama içi kaynak açılmazsa sıradaki (`priority`) kendiliğinden denenir; yayıncı sayfasına kendiliğinden geçilmez.
+- Kanal durumu (`ChannelStatus`) cihazda `durum.txt` içinde tutulur. `StreamCheck` oynatmadan denetler; Ayarlar → Yayın Tanılama bunu aynı anda en çok 4 kanal için çalıştırır.
+- `app`: tek oynatıcı ekranı, `PlayerScreen`. Kanal veya kaynak değişince eski motor kapatılır (ses dahil), sonra yenisi kurulur.

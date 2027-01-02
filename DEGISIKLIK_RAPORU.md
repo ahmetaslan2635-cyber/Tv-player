@@ -1,3 +1,72 @@
+# Aşama 5.1 – Uygulama içinde oynatma: değişiklik ve test raporu (02.01.2027, sürüm 0.5.1)
+
+## Gerçekten oynatılabilir kanal sayısı
+- **Bizim doğruladığımız: 0.** Bu ortamda gerçek cihaz yok.
+- **Kullanıcının cihazında açıldığını bildirdiği: 1 (TRT 1).**
+- 58 kanaldan 34'ü önce YouTube oynatıcısıyla, 5'i tabii sayfasıyla kendiliğinden açılmayı dener (bunlardan biri TRT 1); 19'u yalnız yayıncı sayfasından izlenebilir.
+- İzinli doğrudan HLS/DASH/MP4 yayını bulunamadı; ExoPlayer yalnız deneme yayınlarını oynatır.
+
+## Analiz
+- Aşama 5'te 55 kanal vardı: 21'i önce YouTube, 34'ü önce resmî sayfa açıyordu.
+- TRT 1'in doğrudan yayını yok; açılan şey uygulama içindeki resmî tabii sayfası.
+- "İzin vermiyor" iletisi YouTube oynatıcısının 101/150 hatasından gelir. Aynı kod, YouTube oturum doğrulaması istediğinde de geliyor (GitHub sunucusunda görüldü).
+- Uygulamanın kullandığı `live_stream?channel=` adresi GitHub sunucusundan yapılan denemede 22 kanal için "Bu video kullanılamıyor" dedi. Aynı sunucu YouTube tarafından bot sayıldığı için bu deneme oynatma sonucu vermedi; TV'nizdeki hatanın kesin nedeni doğrulanmadı.
+
+## Değişiklikler
+- Kanal durumu: Çalışıyor (yeşil), Doğrulanmadı (sarı), Şu an çalışmıyor / Yayın yok (kırmızı), Erişim kısıtlı / Yayıncı sayfası (gri). "Çalışıyor" yalnız cihazda gerçekten oynayınca (veya doğrudan yayından görüntü verisi alınınca) yazılır.
+- Yayıncı sayfası artık kendiliğinden açılmaz (tabii sayfaları hariç). Hata ekranında: Tekrar dene, Kanal listesine dön, Resmî yayın sayfasını aç. Yalnız sayfası olan kanalda "Tekrar dene" yoktur.
+- YouTube: önce kanalın canlı adresi, olmazsa o günkü canlı video kimliği (15 kanalda ve yeni 2 kanalda). Video kimliği eskirse yedek, eski yayının kaydını gösterebilir.
+- Yeni kanallar: TV100, Haber Global, 360.
+- Ayarlar → Yayın Tanılama: tek/tüm kanal denetimi, süzgeçler, son denetim zamanı, açıklama.
+- ExoPlayer özellikleri (kalite, canlıya dön, 2 yeniden deneme, yükleniyor göstergesi, ses, tam ekran, kaynak bırakma) Aşama 5'teki gibidir; değiştirilmedi.
+- `versionCode` derleme numarasından gelir: 24. derlemedeki 25'ten büyüktür, tam olarak 26 değildir.
+
+## Dosyalar
+**Eklenen:** `ChannelStatus.kt`, `StreamCheck.kt`, `StatusStore.kt`, `DiagnosticsScreen.kt`, `ChannelStatusTest.kt`, `StreamCheckTest.kt`.
+**Değiştirilen:** `Channel.kt`, `ChannelListParser.kt`, `PlaybackPolicy.kt`, `PlayError.kt`, `MainActivity.kt`, `TestSamples.kt`, `CanliTvApp.kt`, `Controls.kt`, `PlayerScreen.kt`, `Screens.kt`, `AppHarness.kt`, `PlayerAndWebViewTest.kt`, `app/build.gradle.kts`, `channels.json`, `README.md`, `KANAL_LISTESI.md`.
+
+## Testler (GitHub Actions)
+- **Başarılı:** birim testleri, arayüz testleri (Robolectric, benzetim; dokunma ve kumanda dahil), `lintDebug`, `assembleDebug`.
+- **Başarısız:** son derlemede yok.
+- **Yapılamayan:** gerçek telefon/TV'de deneme, hiçbir kanalın gerçek görüntü oynatması, emülatör testi.
+
+## Bilinen sorunlar
+- Bir YouTube kanalında o an canlı yayın yoksa oynatıcı kendi yazısını gösterebilir; uygulama her zaman algılayamaz.
+- Yayıncı sayfasındaki video uygulama tarafından denetlenemez; bu kanallar (TRT 1 dahil) "Yayıncı sayfası" olarak kalır.
+- Birden çok canlı yayını olan kanalda hangisinin açılacağına YouTube karar verir.
+- Kullanım koşulları başka mecrayı yasaklayan kanalların YouTube yayını ve sayfaları listede durmaktadır; istemezseniz kaldırılabilir.
+
+## Kanal tablosu
+| Kanal | Yayın türü | Doğrulama | Uygulama içinde oynatma |
+|---|---|---|---|
+| TRT 1 | Resmî sayfa | Kullanıcı bildirdi | Evet (tabii sayfası) |
+| TRT 2 | Resmî sayfa → YouTube | Doğrulanmadı | Denenmeli (tabii sayfası) |
+| TRT Haber | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| TRT Spor | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| TRT Çocuk | Resmî sayfa | Doğrulanmadı | Hayır; sayfa yalnız siz seçince |
+| TRT Belgesel | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| ATV | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| A Haber | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| A Spor | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| Kanal D | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| CNN Türk | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| tv2 | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| Show TV | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| Star TV | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| NOW | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| TV8 | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| TV100 | YouTube | Doğrulanmadı | Denenmeli (YouTube) |
+| Halk TV | Resmî sayfa | Doğrulanmadı | Hayır; sayfa yalnız siz seçince |
+| Sözcü TV | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| NTV | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| Haber Global | YouTube | Doğrulanmadı | Denenmeli (YouTube) |
+| TGRT Haber | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| Ülke TV | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| 360 | YouTube | Doğrulanmadı | Denenmeli (YouTube) |
+| Beyaz TV | Resmî sayfa | Doğrulanmadı | Hayır; sayfa yalnız siz seçince |
+| Kanal 7 | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+| Bloomberg HT | YouTube → Resmî sayfa | Doğrulanmadı | Denenmeli (YouTube) |
+
 # Aşama 5 – Uygulama içi oynatıcı: değişiklik ve test raporu (01.01.2027, sürüm 0.5.0)
 
 ## Önemli sınır
